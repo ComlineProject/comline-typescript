@@ -1,5 +1,5 @@
 {
-  "commit": "2dada78bb4fab2834599e36631222ce60a7c7aa0",
+  "commit": "e556d7883abc01fc36245e9befcdafa9a56a53a5",
   "format": 1,
   "subjects": [
     {
@@ -18,12 +18,6 @@
           "state": "supported"
         },
         "format-json": {
-          "failing": [
-            "format-json/u64-above-2-53",
-            "format-json/u64-max",
-            "format-json/i64-min"
-          ],
-          "note": "64-bit integers are `number`, exact only below 2^53",
           "proven_by": [
             "format-json/bool-true",
             "format-json/bool-false",
@@ -31,9 +25,12 @@
             "format-json/u16-max",
             "format-json/u32-max",
             "format-json/u64-small",
+            "format-json/u64-above-2-53",
+            "format-json/u64-max",
             "format-json/i8-min",
             "format-json/i16-min",
             "format-json/i32-min",
+            "format-json/i64-min",
             "format-json/f64-fraction",
             "format-json/f64-integral",
             "format-json/string-empty",
@@ -47,8 +44,7 @@
             "format-json/struct-optional-none",
             "format-json/enum-unit-variant"
           ],
-          "state": "partial",
-          "tracking": "comline-typescript#49"
+          "state": "supported"
         },
         "format-msgpack": {
           "note": "only JSON ships",
