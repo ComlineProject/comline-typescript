@@ -1,5 +1,5 @@
 {
-  "commit": "a91c4e2e2f1fb3502d12a64216433b82d2b4e442",
+  "commit": "78fcb9ae639b2d7212e6dd2e37fe5b25f324b21b",
   "format": 1,
   "subjects": [
     {
@@ -76,6 +76,23 @@
           ],
           "state": "supported"
         },
+        "framing-datagram2": {
+          "proven_by": [
+            "framing-datagram2/request",
+            "framing-datagram2/request-two-byte-protocol",
+            "framing-datagram2/request-large-ids",
+            "framing-datagram2/response-ok",
+            "framing-datagram2/response-err",
+            "framing-datagram2/response-fault",
+            "framing-datagram2/reject-unknown-kind",
+            "framing-datagram2/reject-overlong-protocol",
+            "framing-datagram2/reject-reply-as-request",
+            "framing-datagram2/reject-request-as-reply",
+            "framing-datagram2/reject-short-request",
+            "framing-datagram2/reject-reply-without-envelope"
+          ],
+          "state": "supported"
+        },
         "framing-jsonrpc": {
           "proven_by": [
             "framing-jsonrpc/request",
@@ -94,6 +111,7 @@
           "proven_by": [
             "handshake/json-datagram",
             "handshake/msgpack-datagram",
+            "handshake/msgpack-datagram2",
             "handshake/json-jsonrpc",
             "handshake/reject-empty",
             "handshake/reject-truncated",
@@ -108,6 +126,7 @@
             "name-hash/json@1",
             "name-hash/msgpack@1",
             "name-hash/datagram@1",
+            "name-hash/datagram@2",
             "name-hash/jsonrpc@1",
             "name-hash/com.acme.custom-format"
           ],
