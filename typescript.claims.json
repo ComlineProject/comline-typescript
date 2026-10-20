@@ -1,5 +1,5 @@
 {
-  "commit": "1f4508ae58e167207b224c77a63bb414fcd9ad60",
+  "commit": "a91c4e2e2f1fb3502d12a64216433b82d2b4e442",
   "format": 1,
   "subjects": [
     {
@@ -18,6 +18,11 @@
           "state": "supported"
         },
         "format-json": {
+          "failing": [
+            "format-json/decode-unknown-variant",
+            "format-json/decode-wider-integer-overflow"
+          ],
+          "note": "decoding doesn't check enum variants or integer ranges",
           "proven_by": [
             "format-json/bool-true",
             "format-json/bool-false",
@@ -42,9 +47,15 @@
             "format-json/struct",
             "format-json/struct-nested",
             "format-json/struct-optional-none",
-            "format-json/enum-unit-variant"
+            "format-json/enum-unit-variant",
+            "format-json/decode-fields-reordered",
+            "format-json/decode-unknown-field",
+            "format-json/decode-missing-optional",
+            "format-json/decode-variant-reordered",
+            "format-json/decode-wider-integer"
           ],
-          "state": "supported"
+          "state": "partial",
+          "tracking": "comline-typescript#57"
         },
         "format-msgpack": {
           "note": "only JSON ships",
