@@ -1,5 +1,5 @@
 {
-  "commit": "f1ceb345f48905faf9d68f7b5426e63bf21e3fc5",
+  "commit": "8b432c419d6f2e54dc6fac338e4e45f922b5a568",
   "format": 1,
   "subjects": [
     {
@@ -222,6 +222,12 @@
             "name-hash/com.acme.custom-format"
           ],
           "state": "supported"
+        },
+        "stream": {
+          "note": "no length-prefixed framing or frame limit yet: the transports are message-oriented",
+          "proven_by": [],
+          "state": "unsupported",
+          "tracking": "comline-typescript#80"
         }
       },
       "name": "typescript"
