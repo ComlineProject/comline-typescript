@@ -1,5 +1,5 @@
 {
-  "commit": "97687e2943ccfd31032cf5d2792bdc6e9746546e",
+  "commit": "c759771b729cca3027e71e034efaac1637a5120d",
   "format": 1,
   "subjects": [
     {
@@ -281,9 +281,27 @@
           "state": "supported"
         },
         "framing-datagram3": {
-          "note": "datagram@2 is the connection framing here",
-          "proven_by": [],
-          "state": "unsupported"
+          "proven_by": [
+            "framing-datagram3/request",
+            "framing-datagram3/request-two-byte-numbers",
+            "framing-datagram3/request-large-ids",
+            "framing-datagram3/request-params-msgpack",
+            "framing-datagram3/request-params-packed",
+            "framing-datagram3/response-ok",
+            "framing-datagram3/response-err",
+            "framing-datagram3/response-fault",
+            "framing-datagram3/reject-unknown-kind",
+            "framing-datagram3/reject-overlong-protocol",
+            "framing-datagram3/reject-overlong-function",
+            "framing-datagram3/reject-function-past-u16",
+            "framing-datagram3/reject-reply-as-request",
+            "framing-datagram3/reject-request-as-reply",
+            "framing-datagram3/reject-short-request",
+            "framing-datagram3/reject-reply-without-envelope",
+            "framing-datagram3/reject-response-as-request",
+            "framing-datagram3/reject-request-as-response"
+          ],
+          "state": "supported"
         },
         "framing-jsonrpc": {
           "proven_by": [
@@ -372,7 +390,7 @@
           "state": "supported"
         },
         "handshake-comline2": {
-          "note": "comline@1 is the handshake here",
+          "note": "Comline2Handshake runs on the Comline core (ABI 0.2), whose C and Node replays in the runtime repo prove these vectors; this harness doesn't drive the core's steps itself yet",
           "proven_by": [],
           "state": "unsupported"
         },
