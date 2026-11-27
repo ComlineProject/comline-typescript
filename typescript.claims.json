@@ -1,5 +1,5 @@
 {
-  "commit": "c3c59de6d6621be03885b93de2bb7c20a76d2916",
+  "commit": "57e94b9d6a81ac0c514c698c4b901ab8473991a6",
   "format": 1,
   "subjects": [
     {
@@ -125,7 +125,8 @@
         "format-msgpack": {
           "note": "JSON and packed@1 ship",
           "proven_by": [],
-          "state": "unsupported"
+          "state": "unsupported",
+          "tracking": "comline-typescript#182"
         },
         "format-packed": {
           "proven_by": [
@@ -393,7 +394,8 @@
         "handshake-comline2": {
           "note": "Comline2Handshake runs on the Comline core (ABI 0.2), whose C and Node replays in the runtime repo prove these vectors; this harness doesn't drive the core's steps itself yet",
           "proven_by": [],
-          "state": "unsupported"
+          "state": "unsupported",
+          "tracking": "specification#25"
         },
         "name-hash": {
           "proven_by": [
