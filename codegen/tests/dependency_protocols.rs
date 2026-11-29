@@ -21,7 +21,7 @@ fn request(fx: &Fixture) -> GenerateRequest {
     let own: Vec<_> = fx
         .schemas
         .iter()
-        .filter(|(namespace, _)| !connections::is_dependency(&dependencies, namespace))
+        .filter(|(namespace, _)| !connections::is_dependency(comline_codegen::protocol::Packages::named(&dependencies), namespace))
         .cloned()
         .collect();
     let mut req = GenerateRequest {
@@ -39,6 +39,7 @@ fn request(fx: &Fixture) -> GenerateRequest {
         encodings: comline_codegen::encodings::official_for("typescript"),
         facts: None,
         dependencies,
+        provenance: Default::default(),
     };
     if facts::needed_in(&req) {
         req.facts = Some(comline_conformance::facts_for(&own, "packed@1"));

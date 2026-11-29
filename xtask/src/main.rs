@@ -78,6 +78,7 @@ fn main() -> eyre::Result<()> {
         encodings: comline_codegen::encodings::official_for("typescript"),
         facts: None,
         dependencies: vec![],
+        provenance: Default::default(),
     };
 
     let files = generate_typescript(&req)?;
