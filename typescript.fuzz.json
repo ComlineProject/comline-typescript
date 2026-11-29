@@ -1,9 +1,9 @@
 {
   "runtime": "typescript",
-  "commit": "af3f29eeb6ef7f3bd4720d1c2c30146636ca8159",
+  "commit": "2d27545770afb69cdf7f197df27c817ab9838b95",
   "toolchain": "node v22.23.5",
-  "date": "2026-11-28T11:45:16Z",
-  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/46141256899",
+  "date": "2026-11-29T11:57:13Z",
+  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/46259654440",
   "targets": {},
   "proptest": {
     "cases": 20000,
