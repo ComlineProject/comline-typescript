@@ -17,7 +17,7 @@ import {
 
 /** Canonical digest of the frozen IR this file was generated from — the
 *  two ends of a connection must agree on it. */
-export const IR_HASH = 0x17305ca8c4eea701n;
+export const IR_HASH = 0xbbecb42ecfe035e1n;
 
 /** A string of exactly 2 characters: make one with `CountryCode.from`. */
 export type CountryCode = string & { readonly __brand: "CountryCode" };

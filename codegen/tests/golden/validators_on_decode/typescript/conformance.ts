@@ -15,7 +15,7 @@ import {
 
 /** Canonical digest of the frozen IR this file was generated from — the
 *  two ends of a connection must agree on it. */
-export const IR_HASH = 0xeab4408b940579fbn;
+export const IR_HASH = 0x8ff90f3074de9340n;
 
 export const MIN_HANDLE = 2;
 

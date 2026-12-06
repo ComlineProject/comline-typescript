@@ -40,7 +40,7 @@
   "bounds/": {
     "files": {
       "bounds/account.ts": {
-        "irHash": "0x17305ca8c4eea701",
+        "irHash": "0xbbecb42ecfe035e1",
         "protocolNumbers": [
           0,
           0
@@ -62,7 +62,7 @@
       }
     },
     "connectionIrHash": [
-      "0x17305ca8c4eea701"
+      "0xbbecb42ecfe035e1"
     ],
     "hello": [],
     "format": [
@@ -160,7 +160,7 @@
   "collisions/": {
     "files": {
       "collisions/shapes.ts": {
-        "irHash": "0xe84d76dcf6442bd3",
+        "irHash": "0xc476eda7b5c9fc5a",
         "protocolNumbers": [
           0,
           0
@@ -198,7 +198,7 @@
         ]
       },
       "collisions/user.ts": {
-        "irHash": "0x2581145250fde0c6",
+        "irHash": "0xdd1c61eb8d0b7b87",
         "protocolNumbers": [
           2,
           2
@@ -217,7 +217,7 @@
       }
     },
     "connectionIrHash": [
-      "0x9dffbf799cccf0f4"
+      "0xf03ede24e22967c9"
     ],
     "hello": [],
     "format": [
@@ -227,7 +227,7 @@
   "comline2/alien/": {
     "files": {
       "comline2/alien/chat.ts": {
-        "irHash": "0x70132e163503db63",
+        "irHash": "0xfdf2eedae517a5a0",
         "protocolNumbers": [
           0,
           0
@@ -249,7 +249,7 @@
       }
     },
     "connectionIrHash": [
-      "0x70132e163503db63"
+      "0xfdf2eedae517a5a0"
     ],
     "hello": [
       "434f020100fedcba9876543210fedcba987654321000010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10100000100aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa020001"
@@ -261,7 +261,7 @@
   "comline2/new/": {
     "files": {
       "comline2/new/chat.ts": {
-        "irHash": "0xe21c2f843f183318",
+        "irHash": "0x673441a3a9219508",
         "protocolNumbers": [
           0,
           0
@@ -286,7 +286,7 @@
       }
     },
     "connectionIrHash": [
-      "0xe21c2f843f183318"
+      "0x673441a3a9219508"
     ],
     "hello": [
       "434f0201000123456789abcdef0123456789abcdef00020000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10100000100bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb03000102"
@@ -298,7 +298,7 @@
   "comline2/old/": {
     "files": {
       "comline2/old/chat.ts": {
-        "irHash": "0x70132e163503db63",
+        "irHash": "0xfdf2eedae517a5a0",
         "protocolNumbers": [
           0,
           0
@@ -320,7 +320,7 @@
       }
     },
     "connectionIrHash": [
-      "0x70132e163503db63"
+      "0xfdf2eedae517a5a0"
     ],
     "hello": [
       "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10100000100aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa020001"
@@ -444,7 +444,7 @@
   "link/": {
     "files": {
       "link/link.ts": {
-        "irHash": "0x9704f8e8a43acdbd",
+        "irHash": "0x68f81cf8c1ea44d8",
         "protocolNumbers": [
           0,
           0,
@@ -476,7 +476,7 @@
       }
     },
     "connectionIrHash": [
-      "0x9704f8e8a43acdbd"
+      "0x68f81cf8c1ea44d8"
     ],
     "hello": [],
     "format": [
@@ -486,7 +486,7 @@
   "link_jsonrpc/": {
     "files": {
       "link_jsonrpc/link.ts": {
-        "irHash": "0xb4520b20f67b5ccb",
+        "irHash": "0x4d73e8b41defa4a7",
         "protocolNumbers": [
           0,
           0,
@@ -518,7 +518,7 @@
       }
     },
     "connectionIrHash": [
-      "0xb4520b20f67b5ccb"
+      "0x4d73e8b41defa4a7"
     ],
     "hello": [],
     "format": [
@@ -559,7 +559,7 @@
   "reserved/": {
     "files": {
       "reserved/names.ts": {
-        "irHash": "0xc4c5bf4244cbec4a",
+        "irHash": "0x9026366f5cbd3ba3",
         "protocolNumbers": [
           0,
           0
@@ -578,7 +578,7 @@
       }
     },
     "connectionIrHash": [
-      "0xc579d2e8df3a409b"
+      "0x6a3b82ddeac98aaa"
     ],
     "hello": [],
     "format": [
@@ -588,7 +588,7 @@
   "services/": {
     "files": {
       "services/game.ts": {
-        "irHash": "0x0e7319ed91fcea68",
+        "irHash": "0xaf401d0913f0437b",
         "protocolNumbers": [
           0,
           0,
@@ -613,7 +613,7 @@
         ]
       },
       "services/items.ts": {
-        "irHash": "0x5c9c55a1bd9938af",
+        "irHash": "0x513966b86a2c4055",
         "protocolNumbers": [
           2,
           2,
@@ -639,7 +639,7 @@
       }
     },
     "connectionIrHash": [
-      "0x795ece8a736e83e2"
+      "0x4b3354e1632c8105"
     ],
     "hello": [],
     "format": [
@@ -649,7 +649,7 @@
   "subset/": {
     "files": {
       "subset/admin.ts": {
-        "irHash": "0x3bc15e97071208ea",
+        "irHash": "0xcde6af0f0f3f1a8a",
         "protocolNumbers": [
           2,
           2,
@@ -674,7 +674,7 @@
         ]
       },
       "subset/public.ts": {
-        "irHash": "0x73062149064e1beb",
+        "irHash": "0xf147e1b775a0a3da",
         "protocolNumbers": [
           0,
           0,
@@ -700,7 +700,7 @@
       }
     },
     "connectionIrHash": [
-      "0x572df8ce2206ff29"
+      "0xd282d0bb4270cc60"
     ],
     "hello": [
       "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10400000100aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa010001000100bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb010002000100cccccccccccccccccccccccccccccccc010003000100dddddddddddddddddddddddddddddddd0100"

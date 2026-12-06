@@ -2,6 +2,7 @@ use comline_codegen::{GenerateRequest, Mode, PackageMeta, TargetLanguage};
 use comline_codegen_typescript::generate_typescript;
 use comline_core::schema::ir::frozen::types::{Literal, PrimitiveType, TypeRef};
 use comline_core::schema::ir::frozen::unit::{ConfigValue, FrozenArgument, FrozenUnit};
+use comline_core::schema::ir::frozen::unit_items;
 use comline_core::schema::ir::compiler::interpreter::incremental::IncrementalInterpreter;
 use comline_core::schema::ir::compiler::Compile;
 
@@ -100,7 +101,7 @@ fn type_of(written: &str) -> TypeRef {
 }
 
 fn field(name: &str, ty: &str) -> FrozenUnit {
-    FrozenUnit::Field {
+    FrozenUnit::Field(unit_items::Field {
         docstring: None,
         parameters: vec![],
         optional: false,
@@ -108,7 +109,7 @@ fn field(name: &str, ty: &str) -> FrozenUnit {
         ty: type_of(ty),
         default: None,
         span: (0, 0),
-    }
+    })
 }
 
 fn arg(name: &str, ty: TypeRef) -> FrozenArgument {
@@ -126,7 +127,7 @@ fn function(
     ret: Option<TypeRef>,
     throws: Vec<u16>,
 ) -> FrozenUnit {
-    FrozenUnit::Function {
+    FrozenUnit::Function(unit_items::Function {
         docstring: String::new(),
         parameters: vec![],
         name: name.into(),
@@ -134,29 +135,29 @@ fn function(
         _return: ret,
         throws,
         span: (0, 0),
-    }
+    })
 }
 
 #[test]
 fn interface_from_struct() {
-    let out = one(vec![FrozenUnit::Struct {
+    let out = one(vec![FrozenUnit::Struct(unit_items::Struct {
         docstring: None,
         parameters: vec![],
         name: "User".to_string(),
         fields: vec![
             field("id", "s32"),
             field("username", "string"),
-            FrozenUnit::Field {
+            FrozenUnit::Field(unit_items::Field {
                 docstring: None,
                 parameters: vec![],
                 optional: true,
                 name: "tags".to_string(),
                 ty: TypeRef::Array { element: Box::new(TypeRef::Primitive(PrimitiveType::String)), length: None, max: None }, default: None,
                 span: (0, 0),
-            },
+            }),
         ],
         span: (0, 0),
-    }]);
+    })]);
 
     assert!(out.contains("export interface User {"));
     assert!(out.contains("id: number;"));
@@ -167,20 +168,20 @@ fn interface_from_struct() {
 #[test]
 fn type_alias_emits_and_fields_reference_it_by_name() {
     let out = one(vec![
-        FrozenUnit::TypeAlias {
+        FrozenUnit::TypeAlias(unit_items::TypeAlias {
             docstring: None,
             parameters: vec![],
             name: "UserId".to_string(),
             target: TypeRef::Primitive(PrimitiveType::U64),
             span: (0, 0),
-        },
-        FrozenUnit::Struct {
+        }),
+        FrozenUnit::Struct(unit_items::Struct {
             docstring: None,
             parameters: vec![],
             name: "Greeting".to_string(),
             fields: vec![field("sender", "UserId")],
             span: (0, 0),
-        },
+        }),
     ]);
 
     assert!(out.contains("export type UserId = bigint;"), "got: {out}");
@@ -195,13 +196,13 @@ fn type_alias_emits_and_fields_reference_it_by_name() {
 }
 
 fn struct_of(name: &str, fields: Vec<FrozenUnit>) -> FrozenUnit {
-    FrozenUnit::Struct {
+    FrozenUnit::Struct(unit_items::Struct {
         docstring: None,
         parameters: vec![],
         name: name.to_string(),
         fields,
         span: (0, 0),
-    }
+    })
 }
 
 /// Nothing wide, nothing extra: no `Shape`, no runtime import.
@@ -226,8 +227,8 @@ fn a_layout_follows_arrays_options_and_named_types() {
             field("children", "Tree[]"),
         ],
     );
-    if let FrozenUnit::Struct { fields, .. } = &mut tree {
-        if let FrozenUnit::Field { optional, .. } = &mut fields[0] {
+    if let FrozenUnit::Struct(unit_items::Struct { fields, .. }) = &mut tree {
+        if let FrozenUnit::Field(unit_items::Field { optional, .. }) = &mut fields[0] {
             *optional = true;
         }
     }
@@ -249,8 +250,8 @@ fn a_layout_follows_arrays_options_and_named_types() {
 #[test]
 fn a_union_lists_every_member() {
     let mut s = struct_of("Holder", vec![]);
-    if let FrozenUnit::Struct { fields, .. } = &mut s {
-        fields.push(FrozenUnit::Field {
+    if let FrozenUnit::Struct(unit_items::Struct { fields, .. }) = &mut s {
+        fields.push(FrozenUnit::Field(unit_items::Field {
             docstring: None,
             parameters: vec![],
             optional: false,
@@ -258,7 +259,7 @@ fn a_union_lists_every_member() {
             ty: TypeRef::Union(vec![type_of("string"), type_of("u64"), type_of("bool")]),
             default: None,
             span: (0, 0),
-        });
+        }));
     }
     let out = one(vec![s]);
     assert!(
@@ -285,7 +286,7 @@ fn every_call_passes_its_layout() {
 
 #[test]
 fn string_enum_from_enum() {
-    let out = one(vec![FrozenUnit::Enum {
+    let out = one(vec![FrozenUnit::Enum(unit_items::Enum {
         docstring: None,
         name: "Status".to_string(),
         variants: vec![
@@ -293,7 +294,7 @@ fn string_enum_from_enum() {
             FrozenUnit::EnumVariant("Inactive".to_string(), (0, 0)),
         ],
         span: (0, 0),
-    }]);
+    })]);
 
     // Erasable syntax: a `const` object and a union, not an `enum`.
     assert!(!out.contains("enum Status"));
@@ -307,14 +308,14 @@ fn string_enum_from_enum() {
 /// non-throwing call returning a list, a `()` return, and a one-way call.
 fn chat_units() -> Vec<FrozenUnit> {
     vec![
-        FrozenUnit::Struct {
+        FrozenUnit::Struct(unit_items::Struct {
             docstring: None,
             parameters: vec![],
             name: "Message".into(),
             fields: vec![field("body", "string"), field("seq", "u64")],
             span: (0, 0),
-        },
-        FrozenUnit::Error {
+        }),
+        FrozenUnit::Error(unit_items::Error {
             docstring: None,
             parameters: vec![],
             ordinal: 0,
@@ -325,8 +326,8 @@ fn chat_units() -> Vec<FrozenUnit> {
             span: Some((0, 0)),
             message_span: None,
             uninterpolated: vec![],
-        },
-        FrozenUnit::Protocol {
+        }),
+        FrozenUnit::Protocol(unit_items::Protocol {
             docstring: "Chat".into(),
             name: "Chat".into(),
             // The lockstep `Client` / `Server`, which `datagram@1` keeps now
@@ -357,7 +358,7 @@ fn chat_units() -> Vec<FrozenUnit> {
                 ),
             ],
             span: (0, 0),
-        },
+        }),
     ]
 }
 
@@ -406,7 +407,7 @@ fn framing_annotation_and_package_default_pick_jsonrpc() {
     // @framing = "jsonrpc" on the protocol (core writes the package's
     // `wire.framing` the same way)
     let mut units = chat_units();
-    if let FrozenUnit::Protocol { parameters, .. } = &mut units[2] {
+    if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = &mut units[2] {
         parameters[0] = FrozenUnit::Property {
             name: "framing".into(),
             value: ConfigValue::Str("jsonrpc".into()),
@@ -438,7 +439,7 @@ fn an_unknown_wire_format_is_an_error() {
 fn acme_units(framing: &str) -> Vec<FrozenUnit> {
     let mut units = chat_units();
     for unit in &mut units {
-        if let FrozenUnit::Protocol { parameters, .. } = unit {
+        if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = unit {
             parameters.retain(|p| !matches!(p, FrozenUnit::Property { name, .. } if name == "framing"));
             parameters.push(FrozenUnit::Property { name: "framing".into(), value: ConfigValue::Str(framing.into()) });
         }
@@ -492,7 +493,7 @@ fn a_third_party_framing_writing_json_encodes_with_json() {
 fn a_third_party_framing_naming_its_calls_takes_method_names() {
     let mut units = acme_units("com.acme.lines@1");
     for unit in &mut units {
-        if let FrozenUnit::Protocol { parameters, .. } = unit {
+        if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = unit {
             parameters.retain(|p| !matches!(p, FrozenUnit::Property { name, .. } if name == "framing" || name == "provider"));
             parameters.push(FrozenUnit::Property { name: "provider".into(), value: ConfigValue::Name("Client".into()) });
             parameters.push(FrozenUnit::Property {
@@ -554,13 +555,13 @@ fn hello_units(handshake: &str) -> Vec<FrozenUnit> {
         if let Some(framing) = framing {
             parameters.push(FrozenUnit::Property { name: "framing".into(), value: ConfigValue::Str(framing.into()) });
         }
-        FrozenUnit::Protocol {
+        FrozenUnit::Protocol(unit_items::Protocol {
             docstring: name.into(),
             name: name.into(),
             parameters,
             functions: vec![function("now", vec![], Some(TypeRef::Primitive(PrimitiveType::U32)), vec![])],
             span: (0, 0),
-        }
+        })
     };
     vec![protocol("Clock", Some("datagram")), protocol("Link", None)]
 }
@@ -637,14 +638,14 @@ fn msgpack_is_refused_until_the_runtime_has_a_codec() {
 
 #[test]
 fn a_schema_without_a_protocol_has_no_ir_hash_or_runtime_import() {
-    let out = one(vec![FrozenUnit::Enum {
+    let out = one(vec![FrozenUnit::Enum(unit_items::Enum {
         docstring: None,
         name: "Status".to_string(),
         variants: vec![FrozenUnit::EnumVariant("Active".to_string(),
             (0, 0),
         )],
         span: (0, 0),
-    }]);
+    })]);
     assert!(!out.contains("IR_HASH"));
     // Only its `Layout`'s type, which loads nothing.
     assert!(out.contains("import type { Layout } from \"@comline/runtime\";\n"), "{out}");
@@ -733,17 +734,17 @@ fn lib_mode_omits_the_runtime_dep_without_a_protocol() {
 
 /// `use <path>` as core freezes it: one leaf entry per bound name.
 fn import(path: &str, alias: Option<&str>) -> FrozenUnit {
-    FrozenUnit::Import(path.into(), alias.map(Into::into), (0, 0))
+    FrozenUnit::Import((path.into(), alias.map(Into::into), (0, 0)).into())
 }
 
 fn struct_with(name: &str, fields: Vec<FrozenUnit>) -> FrozenUnit {
-    FrozenUnit::Struct {
+    FrozenUnit::Struct(unit_items::Struct {
         docstring: None,
         parameters: vec![],
         name: name.into(),
         fields,
         span: (0, 0),
-    }
+    })
 }
 
 /// A package shaped like a real one: the consumer's own schemas plus the
@@ -1000,12 +1001,12 @@ fn an_unused_use_emits_no_import() {
         ),
         (
             "std/http".to_string(),
-            vec![FrozenUnit::Enum {
+            vec![FrozenUnit::Enum(unit_items::Enum {
                 docstring: None,
                 name: "HttpMethod".into(),
                 variants: vec![],
                 span: (0, 0),
-            }],
+            })],
         ),
     ];
     let out = code_file(&schemas, "none");
@@ -1220,13 +1221,13 @@ fn a_file_not_touching_std_gets_no_install_note() {
 #[test]
 fn constants_are_emitted() {
     let constant = |doc: Option<&str>, name: &str, ty: PrimitiveType, value: Literal| {
-        FrozenUnit::Constant {
+        FrozenUnit::Constant(unit_items::Constant {
             docstring: doc.map(str::to_string),
             name: name.to_string(),
             ty: TypeRef::Primitive(ty),
             value: Some(value),
             span: (0, 0),
-        }
+        })
     };
     let schemas = vec![(
         "limits".to_string(),
@@ -1272,20 +1273,20 @@ fn constants_are_emitted() {
 /// (core#168); it's emitted with the value that comes to, not dropped.
 #[test]
 fn a_constant_naming_another_is_emitted_with_its_value() {
-    let constant = |name: &str, ty: PrimitiveType, value: Literal| FrozenUnit::Constant {
+    let constant = |name: &str, ty: PrimitiveType, value: Literal| FrozenUnit::Constant(unit_items::Constant {
         docstring: None,
         name: name.to_string(),
         ty: TypeRef::Primitive(ty),
         value: Some(value),
         span: (0, 0),
-    };
+    });
     let reference = |r: &str| Literal::Reference(r.to_string());
     let schemas = vec![
         ("base".to_string(), vec![constant("BASE", PrimitiveType::U32, Literal::Integer(9))]),
         (
             "limits".to_string(),
             vec![
-                FrozenUnit::Import("base::BASE".to_string(), None, (0, 0)),
+                FrozenUnit::Import(("base::BASE".to_string(), None, (0, 0)).into()),
                 constant("A", PrimitiveType::U32, reference("BASE")),
                 constant("WIDE", PrimitiveType::U64, reference("A")),
                 constant("TOP", PrimitiveType::U64, reference("u64::MAX")),
@@ -1311,7 +1312,7 @@ fn a_constant_naming_another_is_emitted_with_its_value() {
 /// produce one.
 #[test]
 fn a_function_with_several_throws_documents_and_catches_each() {
-    let error = |ordinal: u16, name: &str| FrozenUnit::Error {
+    let error = |ordinal: u16, name: &str| FrozenUnit::Error(unit_items::Error {
         docstring: None,
         parameters: vec![],
         ordinal,
@@ -1322,15 +1323,15 @@ fn a_function_with_several_throws_documents_and_catches_each() {
         span: None,
         message_span: None,
         uninterpolated: vec![],
-    };
-    let proto = FrozenUnit::Protocol {
+    });
+    let proto = FrozenUnit::Protocol(unit_items::Protocol {
         docstring: String::new(),
         parameters: vec![],
         name: "Vault".to_string(),
         // The `!` clause's own order, which need not be ordinal order.
         functions: vec![function("open", vec![], Some(TypeRef::Unit), vec![1, 0])],
         span: (0, 0),
-    };
+    });
     let src = one(vec![error(0, "NotFound"), error(1, "Denied"), proto]);
 
     // Both errors are documented on the interface, in clause order.
@@ -1363,14 +1364,14 @@ fn a_function_with_several_throws_documents_and_catches_each() {
 /// via `<Proto>Error`.
 #[test]
 fn an_error_suffix_that_collides_with_a_declaration_is_refused() {
-    let declared = FrozenUnit::Struct {
+    let declared = FrozenUnit::Struct(unit_items::Struct {
         docstring: None,
         parameters: vec![],
         name: "RudeError".to_string(),
         fields: vec![],
         span: (0, 0),
-    };
-    let error = FrozenUnit::Error {
+    });
+    let error = FrozenUnit::Error(unit_items::Error {
         docstring: None,
         parameters: vec![],
         ordinal: 0,
@@ -1381,7 +1382,7 @@ fn an_error_suffix_that_collides_with_a_declaration_is_refused() {
         span: None,
         message_span: None,
         uninterpolated: vec![],
-    };
+    });
     let schemas = vec![("chat".to_string(), vec![declared, error])];
     let err = generate_typescript(&code_req(&schemas)).expect_err("the name is taken");
     let message = err.to_string();
@@ -1392,20 +1393,20 @@ fn an_error_suffix_that_collides_with_a_declaration_is_refused() {
 /// The protocol-derived names are checked too, not just the `Error` suffix.
 #[test]
 fn a_protocol_derived_name_collides_too() {
-    let declared = FrozenUnit::Struct {
+    let declared = FrozenUnit::Struct(unit_items::Struct {
         docstring: None,
         parameters: vec![],
         name: "ChatDispatcher".to_string(),
         fields: vec![],
         span: (0, 0),
-    };
-    let proto = FrozenUnit::Protocol {
+    });
+    let proto = FrozenUnit::Protocol(unit_items::Protocol {
         docstring: String::new(),
         parameters: vec![],
         name: "Chat".to_string(),
         functions: vec![],
         span: (0, 0),
-    };
+    });
     let schemas = vec![("chat".to_string(), vec![declared, proto])];
     let err = generate_typescript(&code_req(&schemas)).expect_err("the name is taken");
     assert!(
@@ -1429,7 +1430,7 @@ fn the_chat_fixture_has_no_collisions() {
 #[test]
 fn floats_fixed_arrays_and_unions_render() {
     let either = TypeRef::Union(vec![type_of("string"), type_of("u32")]);
-    let union_field = |name: &str, ty: TypeRef| FrozenUnit::Field {
+    let union_field = |name: &str, ty: TypeRef| FrozenUnit::Field(unit_items::Field {
         docstring: None,
         parameters: vec![],
         optional: false,
@@ -1437,10 +1438,10 @@ fn floats_fixed_arrays_and_unions_render() {
         ty,
         default: None,
         span: (0, 0),
-    };
+    });
     let schemas = vec![(
         "shapes".to_string(),
-        vec![FrozenUnit::Struct {
+        vec![FrozenUnit::Struct(unit_items::Struct {
             docstring: None,
             parameters: vec![],
             name: "Sample".to_string(),
@@ -1454,7 +1455,7 @@ fn floats_fixed_arrays_and_unions_render() {
                 ),
             ],
             span: (0, 0),
-        }],
+        })],
     )];
     let out = code_file(&schemas, "shapes");
     for line in [
@@ -1523,7 +1524,7 @@ fn lib_mode_makes_the_runtime_an_optional_peer_for_layouts() {
 #[test]
 fn handshake_none_passes_no_handshake_and_documents_what_is_given_up() {
     use comline_core::schema::ir::frozen::unit::Guarantee;
-    let out = one(vec![FrozenUnit::Protocol {
+    let out = one(vec![FrozenUnit::Protocol(unit_items::Protocol {
         docstring: String::new(),
         parameters: vec![
             FrozenUnit::Property { name: "handshake".into(), value: ConfigValue::Str("none".into()) },
@@ -1536,12 +1537,12 @@ fn handshake_none_passes_no_handshake_and_documents_what_is_given_up() {
         name: "Gate".into(),
         functions: vec![function("ping", vec![], Some(TypeRef::Primitive(PrimitiveType::U32)), vec![])],
         span: (0, 0),
-    }]);
+    })]);
     // The lockstep `Client` / `Server` it was written against; on a connection
     // see `the_package_connection_runs_its_handshake`.
     let out = {
         let _ = out;
-        let mut units = vec![FrozenUnit::Protocol {
+        let mut units = vec![FrozenUnit::Protocol(unit_items::Protocol {
             docstring: String::new(),
             parameters: vec![
                 FrozenUnit::Property { name: "handshake".into(), value: ConfigValue::Str("none".into()) },
@@ -1554,8 +1555,8 @@ fn handshake_none_passes_no_handshake_and_documents_what_is_given_up() {
             name: "Gate".into(),
             functions: vec![function("ping", vec![], Some(TypeRef::Primitive(PrimitiveType::U32)), vec![])],
             span: (0, 0),
-        }];
-        if let FrozenUnit::Protocol { parameters, .. } = &mut units[0] {
+        })];
+        if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = &mut units[0] {
             parameters.push(FrozenUnit::Property { name: "framing".into(), value: ConfigValue::Str("datagram".into()) });
         }
         one(units)
@@ -1572,7 +1573,7 @@ fn handshake_none_passes_no_handshake_and_documents_what_is_given_up() {
 
 /// A lockstep `Gate` protocol with these `@unverified` parameters.
 fn unverified_gate(marker: ConfigValue, set: Vec<comline_core::schema::ir::frozen::unit::Guarantee>) -> String {
-    one(vec![FrozenUnit::Protocol {
+    one(vec![FrozenUnit::Protocol(unit_items::Protocol {
         docstring: String::new(),
         parameters: vec![
             FrozenUnit::Property { name: "unverified".into(), value: marker },
@@ -1582,7 +1583,7 @@ fn unverified_gate(marker: ConfigValue, set: Vec<comline_core::schema::ir::froze
         name: "Gate".into(),
         functions: vec![function("ping", vec![], None, vec![])],
         span: (0, 0),
-    }])
+    })])
 }
 
 /// core#253: the cause was recomputed from the official encodings, so a
@@ -1623,13 +1624,13 @@ fn a_keyed_unverified_renders_each_guarantees_reason() {
 
 #[test]
 fn a_protocol_with_the_default_handshake_imports_no_no_handshake() {
-    let out = one(vec![FrozenUnit::Protocol {
+    let out = one(vec![FrozenUnit::Protocol(unit_items::Protocol {
         docstring: String::new(),
         parameters: vec![],
         name: "Plain".into(),
         functions: vec![function("ping", vec![], None, vec![])],
         span: (0, 0),
-    }]);
+    })]);
     assert!(!out.contains("NoHandshake"));
     assert!(!out.contains("Unverified"));
 }

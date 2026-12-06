@@ -11,4 +11,4 @@ export const Format: Codec = new PackedCodec();
 
 /** Digest of every schema in the package — what a connection's handshake
 *  checks, so both ends agree on each protocol's number. */
-export const CONNECTION_IR_HASH = 0x17305ca8c4eea701n;
+export const CONNECTION_IR_HASH = 0xbbecb42ecfe035e1n;

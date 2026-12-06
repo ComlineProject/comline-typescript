@@ -16,7 +16,7 @@ import {
 
 /** Canonical digest of the frozen IR this file was generated from — the
 *  two ends of a connection must agree on it. */
-export const IR_HASH = 0x70132e163503db63n;
+export const IR_HASH = 0xfdf2eedae517a5a0n;
 
 export interface ChatHelloParams {
     name: string;

@@ -16,7 +16,7 @@ import {
 
 /** Canonical digest of the frozen IR this file was generated from — the
 *  two ends of a connection must agree on it. */
-export const IR_HASH = 0x3bc15e97071208ean;
+export const IR_HASH = 0xcde6af0f0f3f1a8an;
 
 export interface AdminKickParams {
     user: number;

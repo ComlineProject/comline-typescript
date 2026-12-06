@@ -15,7 +15,7 @@ import {
 
 /** Canonical digest of the frozen IR this file was generated from — the
 *  two ends of a connection must agree on it. */
-export const IR_HASH = 0x5c9c55a1bd9938afn;
+export const IR_HASH = 0x513966b86a2c4055n;
 
 export interface Item {
     name: string;

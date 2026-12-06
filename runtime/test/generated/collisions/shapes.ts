@@ -22,7 +22,7 @@ import { Format } from "./wire.js";
 
 /** Canonical digest of the frozen IR this file was generated from — the
 *  two ends of a connection must agree on it. */
-export const IR_HASH = 0xe84d76dcf6442bd3n;
+export const IR_HASH = 0xc476eda7b5c9fc5an;
 
 export interface Layout {
     a: number;
