@@ -15,7 +15,7 @@ import {
 
 /** Canonical digest of the frozen IR this file was generated from — the
 *  two ends of a connection must agree on it. */
-export const IR_HASH = 0x0e7319ed91fcea68n;
+export const IR_HASH = 0xaf401d0913f0437bn;
 
 export interface AccountLoginParams {
     name: string;

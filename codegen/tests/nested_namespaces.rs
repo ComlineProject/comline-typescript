@@ -14,6 +14,7 @@ use comline_codegen::{connections, facts, GenerateRequest, PackageMeta, TargetLa
 use comline_codegen_typescript::generate_typescript;
 use comline_conformance::{dependency_and_own_protocols, nested_protocol, Fixture};
 use comline_core::schema::ir::frozen::unit::{ConfigValue, FrozenUnit};
+use comline_core::schema::ir::frozen::unit_items;
 
 /// The request `comline generation` would send for `fx`: with the facts of the
 /// package's own schemas when they're needed.
@@ -123,7 +124,7 @@ fn a_dependencys_jsonrpc_method_name_does_not_refuse_generation() {
     let jsonrpc = || FrozenUnit::Property { name: "framing".to_string(), value: ConfigValue::Str("jsonrpc".to_string()) };
     for (_, units) in &mut fixture.schemas {
         for unit in units {
-            if let FrozenUnit::Protocol { parameters, .. } = unit {
+            if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = unit {
                 for p in parameters.iter_mut() {
                     if matches!(p, FrozenUnit::Property { name, .. } if name == "framing") {
                         *p = jsonrpc();
@@ -135,11 +136,11 @@ fn a_dependencys_jsonrpc_method_name_does_not_refuse_generation() {
     // The client provides `Events`, which is what puts `jsonrpc` protocols on a
     // connection where bare method names matter.
     let api = &mut fixture.schemas.iter_mut().find(|(n, _)| n == "api").unwrap().1;
-    let mut events = api.iter().find(|u| matches!(u, FrozenUnit::Protocol { name, .. } if name == "Chat")).unwrap().clone();
-    if let FrozenUnit::Protocol { name, parameters, functions, .. } = &mut events {
+    let mut events = api.iter().find(|u| matches!(u, FrozenUnit::Protocol(unit_items::Protocol { name, .. }) if name == "Chat")).unwrap().clone();
+    if let FrozenUnit::Protocol(unit_items::Protocol { name, parameters, functions, .. }) = &mut events {
         *name = "Events".to_string();
         parameters.push(FrozenUnit::Property { name: "provider".to_string(), value: ConfigValue::Name("Client".to_string()) });
-        if let Some(FrozenUnit::Function { name, .. }) = functions.first_mut() {
+        if let Some(FrozenUnit::Function(unit_items::Function { name, .. })) = functions.first_mut() {
             *name = "notify".to_string();
         }
     }
@@ -161,8 +162,8 @@ fn a_dependencys_jsonrpc_method_name_does_not_refuse_generation() {
     // Two of the package's own still clash, the dependency or not.
     let mut own = req.clone();
     let api = &mut own.schemas.iter_mut().find(|(n, _)| n == "api").unwrap().1;
-    let mut admin = api.iter().find(|u| matches!(u, FrozenUnit::Protocol { name, .. } if name == "Chat")).unwrap().clone();
-    if let FrozenUnit::Protocol { name, .. } = &mut admin {
+    let mut admin = api.iter().find(|u| matches!(u, FrozenUnit::Protocol(unit_items::Protocol { name, .. }) if name == "Chat")).unwrap().clone();
+    if let FrozenUnit::Protocol(unit_items::Protocol { name, .. }) = &mut admin {
         *name = "Admin".to_string();
     }
     api.push(admin);

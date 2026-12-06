@@ -18,7 +18,7 @@ import type { Layout, Promise } from "./shapes.js";
 
 /** Canonical digest of the frozen IR this file was generated from — the
 *  two ends of a connection must agree on it. */
-export const IR_HASH = 0x2581145250fde0c6n;
+export const IR_HASH = 0xdd1c61eb8d0b7b87n;
 
 export interface Uses {
     l: Layout;

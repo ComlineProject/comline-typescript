@@ -15,7 +15,7 @@ import {
 
 /** Canonical digest of the frozen IR this file was generated from — the
 *  two ends of a connection must agree on it. */
-export const IR_HASH = 0xc4c5bf4244cbec4an;
+export const IR_HASH = 0x9026366f5cbd3ba3n;
 
 export const class_ = {
     delete: "delete",

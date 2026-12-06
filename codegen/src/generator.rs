@@ -43,6 +43,7 @@ use comline_core::schema::ir::frozen::types::{Literal, PrimitiveType, TypeRef};
 use comline_core::schema::ir::frozen::schema_ir_hash;
 use comline_core::schema::idl::annotations::{MethodNames, IMPLICIT_HANDSHAKE, FORMAT_JSON, FRAMING_JSONRPC, HANDSHAKE_NONE};
 use comline_core::schema::ir::frozen::unit::{FrozenUnit, Guarantee};
+use comline_core::schema::ir::frozen::unit_items;
 use comline_core::schema::ir::unverified;
 
 use eyre::Result;
@@ -451,12 +452,12 @@ fn derived_names(
         // `struct class` is `class_` in TypeScript, which a declared `class_`
         // would collide with.
         let name = match unit {
-            FrozenUnit::Struct { name, .. }
-            | FrozenUnit::Enum { name, .. }
-            | FrozenUnit::TypeAlias { name, .. }
-            | FrozenUnit::Error { name, imported_from: None, .. }
-            | FrozenUnit::Constant { name, .. }
-            | FrozenUnit::Protocol { name, .. } => Some(name),
+            FrozenUnit::Struct(unit_items::Struct { name, .. })
+            | FrozenUnit::Enum(unit_items::Enum { name, .. })
+            | FrozenUnit::TypeAlias(unit_items::TypeAlias { name, .. })
+            | FrozenUnit::Error(unit_items::Error { name, imported_from: None, .. })
+            | FrozenUnit::Constant(unit_items::Constant { name, .. })
+            | FrozenUnit::Protocol(unit_items::Protocol { name, .. }) => Some(name),
             _ => None,
         };
         if let Some(name) = name.filter(|name| is_reserved(name)) {
@@ -465,19 +466,21 @@ fn derived_names(
         match unit {
             // `error Rude` -> `export class RudeError extends Error`, which a
             // declared `RudeError` of any kind would collide with.
-            FrozenUnit::Error { name, .. } => {
+            FrozenUnit::Error(unit_items::Error { name, .. }) => {
                 derived.push(Derived::new(format!("{name}Error"), format!("the thrown class for error `{name}`")));
                 derived.push(Derived::new(format!("{name}Layout"), format!("error `{name}`'s layout")));
             }
-            FrozenUnit::Struct { name, .. } | FrozenUnit::Enum { name, .. } | FrozenUnit::TypeAlias { name, .. } => {
+            FrozenUnit::Struct(unit_items::Struct { name, .. })
+            | FrozenUnit::Enum(unit_items::Enum { name, .. })
+            | FrozenUnit::TypeAlias(unit_items::TypeAlias { name, .. }) => {
                 derived.push(Derived::new(format!("{name}Layout"), format!("`{name}`'s layout")));
             }
-            FrozenUnit::Protocol {
+            FrozenUnit::Protocol(unit_items::Protocol {
                 name: proto,
                 functions,
                 parameters,
                 ..
-            } => {
+            }) => {
                 any_protocol = true;
                 any_formatted |= !writes_json(parameters, encodings);
                 derived.push(Derived::new(
@@ -505,9 +508,9 @@ fn derived_names(
                     format!("protocol `{proto}`'s call table"),
                 ));
                 for function in functions {
-                    let FrozenUnit::Function {
+                    let FrozenUnit::Function(unit_items::Function {
                         name, arguments, ..
-                    } = function
+                    }) = function
                     else {
                         continue;
                     };
@@ -558,21 +561,21 @@ fn schema_source(
     let mut decls = String::new();
     for unit in units {
         match unit {
-            FrozenUnit::Struct { name, fields, parameters, .. } => {
+            FrozenUnit::Struct(unit_items::Struct { name, fields, parameters, .. }) => {
                 decls.push_str(&interface(name, fields, &types));
                 decls.push_str(&struct_layout(name, fields, max_depth(parameters), &types));
             }
-            FrozenUnit::Error {
+            FrozenUnit::Error(unit_items::Error {
                 name,
                 fields,
                 ordinal,
                 ..
-            } => {
+            }) => {
                 decls.push_str(&interface(name, fields, &types));
                 decls.push_str(&fields_layout(name, fields, &types));
                 decls.push_str(&error_class(name, *ordinal));
             }
-            FrozenUnit::Enum { name, variants, .. } => {
+            FrozenUnit::Enum(unit_items::Enum { name, variants, .. }) => {
                 decls.push_str(&string_enum(name, variants));
                 let names: Vec<String> = variants
                     .iter()
@@ -583,26 +586,26 @@ fn schema_source(
                     .collect();
                 decls.push_str(&types.layout_decl(name, &format!("{{ enum: [{}] }}", names.join(", "))));
             }
-            FrozenUnit::TypeAlias { name, target, .. } => {
+            FrozenUnit::TypeAlias(unit_items::TypeAlias { name, target, .. }) => {
                 decls.push_str(&type_alias(name, target, &types));
                 decls.push_str(&types.layout_decl(name, &types.layout(target, true)));
                 decls.push_str(&branded_factory(name, target, &types));
             }
-            FrozenUnit::Constant {
+            FrozenUnit::Constant(unit_items::Constant {
                 docstring,
                 name,
                 ty,
                 value,
                 ..
-            } => {
+            }) => {
                 decls.push_str(&constant(docstring.as_deref(), name, ty, value.as_ref(), namespace, schemas));
             }
-            FrozenUnit::Protocol {
+            FrozenUnit::Protocol(unit_items::Protocol {
                 name,
                 functions,
                 parameters,
                 ..
-            } => {
+            }) => {
                 // `facts::check` has vouched for every protocol that needs facts.
                 let addressing = connections::on_connection_among(schemas, req.packages(), parameters)
                     .then(|| {
@@ -640,7 +643,7 @@ fn schema_source(
 
     let has_protocol = units
         .iter()
-        .any(|u| matches!(u, FrozenUnit::Protocol { .. }));
+        .any(|u| matches!(u, FrozenUnit::Protocol(unit_items::Protocol { .. })));
 
     // Which framings the protocols in this file reach for: the lockstep ones
     // only, since a protocol on a connection names none of its own.
@@ -648,7 +651,7 @@ fn schema_source(
     let picks: Vec<FramingChoice> = units
         .iter()
         .filter_map(|u| match u {
-            FrozenUnit::Protocol { parameters, .. } if !on_connection(parameters) => {
+            FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) if !on_connection(parameters) => {
                 Some(framing_choice(parameters, encodings, &types))
             }
             _ => None,
@@ -656,12 +659,12 @@ fn schema_source(
         .collect();
     let has_lockstep = !picks.is_empty();
     let has_connection = units.iter().any(
-        |u| matches!(u, FrozenUnit::Protocol { parameters, .. } if on_connection(parameters)),
+        |u| matches!(u, FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) if on_connection(parameters)),
     );
     // Whether a protocol here encodes with the package's codec: a framing that
     // writes JSON carries it whatever it says.
     let formatted = units.iter().any(|u| {
-        matches!(u, FrozenUnit::Protocol { parameters, .. } if !writes_json(parameters, encodings))
+        matches!(u, FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) if !writes_json(parameters, encodings))
     });
 
     // The runtime import and the `IR_HASH` const, which only depend on the
@@ -678,7 +681,7 @@ fn schema_source(
         // Only a protocol the package reaches is checked against its facts: a
         // dependency's is addressed by position, so has nothing to check.
         if units.iter().any(|u| {
-            matches!(u, FrozenUnit::Protocol { name, parameters, .. }
+            matches!(u, FrozenUnit::Protocol(unit_items::Protocol { name, parameters, .. })
                 if on_connection(parameters)
                     && connections::reached(req.packages(), namespace, name)
                     && connections::handshake_name(parameters) == comline_codegen::facts::HANDSHAKE_COMLINE2)
@@ -704,7 +707,7 @@ fn schema_source(
             import_class(encodings, name, &mut values, &mut external);
         }
         let any_none = units.iter().any(|u| {
-            matches!(u, FrozenUnit::Protocol { parameters, .. } if no_handshake(parameters) && !on_connection(parameters))
+            matches!(u, FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) if no_handshake(parameters) && !on_connection(parameters))
         });
         if any_none {
             values.push("NoHandshake");
@@ -940,12 +943,12 @@ fn constant(
 fn interface(name: &str, fields: &[FrozenUnit], types: &TypeMapper) -> String {
     let mut s = format!("export interface {} {{\n", ident(name));
     for field in fields {
-        if let FrozenUnit::Field {
+        if let FrozenUnit::Field(unit_items::Field {
             name,
             ty,
             optional,
             ..
-        } = field
+        }) = field
         {
             let opt = if *optional { "?" } else { "" };
             s.push_str(&format!("    {name}{opt}: {};\n", types.ts_type(ty)));
@@ -969,7 +972,7 @@ fn fields_layout(name: &str, fields: &[FrozenUnit], types: &TypeMapper) -> Strin
     let members: Vec<(&str, &TypeRef, bool)> = fields
         .iter()
         .filter_map(|f| match f {
-            FrozenUnit::Field { name, ty, optional, .. } => Some((name.as_str(), ty, *optional)),
+            FrozenUnit::Field(unit_items::Field { name, ty, optional, .. }) => Some((name.as_str(), ty, *optional)),
             _ => None,
         })
         .collect();
@@ -980,7 +983,7 @@ fn fields_struct(fields: &[FrozenUnit], types: &TypeMapper) -> String {
     let members: Vec<(&str, &TypeRef, bool)> = fields
         .iter()
         .filter_map(|f| match f {
-            FrozenUnit::Field { name, ty, optional, .. } => Some((name.as_str(), ty, *optional)),
+            FrozenUnit::Field(unit_items::Field { name, ty, optional, .. }) => Some((name.as_str(), ty, *optional)),
             _ => None,
         })
         .collect();
@@ -1196,7 +1199,7 @@ struct Constants {
 fn constants_of(units: &[FrozenUnit], req: &GenerateRequest) -> Constants {
     let mut constants = Constants::default();
     for unit in units {
-        if let FrozenUnit::Protocol { parameters, .. } = unit {
+        if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = unit {
             constants.format |= !writes_json(parameters, &req.encodings);
             constants.connection_hash |=
                 connections::on_connection_among(&req.schemas, req.packages(), parameters);
@@ -1545,8 +1548,8 @@ fn spelled(namespace: &str, name: &str, spelling: Spelling) -> String {
 fn first_call(req: &GenerateRequest, namespace: &str, name: &str) -> Option<String> {
     let (_, units) = req.schemas.iter().find(|(ns, _)| ns == namespace)?;
     units.iter().find_map(|unit| match unit {
-        FrozenUnit::Protocol { name: n, functions, .. } if n == name => functions.iter().find_map(|f| match f {
-            FrozenUnit::Function { name, .. } => Some(method_ident(name)),
+        FrozenUnit::Protocol(unit_items::Protocol { name: n, functions, .. }) if n == name => functions.iter().find_map(|f| match f {
+            FrozenUnit::Function(unit_items::Function { name, .. }) => Some(method_ident(name)),
             _ => None,
         }),
         _ => None,
@@ -1632,9 +1635,9 @@ fn entry_points(
     let mut lines = connection.map(|c| connection_entry(req, c, Spelling::Barrel)).unwrap_or_default();
     for (namespace, units) in emitted {
         for unit in units {
-            let FrozenUnit::Protocol { name, parameters, functions, .. } = unit else { continue };
+            let FrozenUnit::Protocol(unit_items::Protocol { name, parameters, functions, .. }) = unit else { continue };
             let lockstep = !connections::on_connection_among(&req.schemas, req.packages(), parameters);
-            if !lockstep || !functions.iter().any(|f| matches!(f, FrozenUnit::Function { .. })) {
+            if !lockstep || !functions.iter().any(|f| matches!(f, FrozenUnit::Function(unit_items::Function { .. }))) {
                 continue;
             }
             let (interface, client, serve, dispatcher) = (
@@ -1893,13 +1896,13 @@ fn protocol(
     let fns: Vec<FnInfo> = functions
         .iter()
         .filter_map(|f| match f {
-            FrozenUnit::Function {
+            FrozenUnit::Function(unit_items::Function {
                 name,
                 arguments,
                 _return,
                 throws,
                 ..
-            } => {
+            }) => {
                 let one_way = _return.is_none();
                 let args: Vec<(String, String)> = arguments
                     .iter()
@@ -2208,7 +2211,7 @@ fn protocol(
     let fn_names: Vec<&str> = functions
         .iter()
         .filter_map(|f| match f {
-            FrozenUnit::Function { name, .. } => Some(name.as_str()),
+            FrozenUnit::Function(unit_items::Function { name, .. }) => Some(name.as_str()),
             _ => None,
         })
         .collect();
@@ -2341,13 +2344,13 @@ impl TypeMapper {
         let taken = units
             .iter()
             .filter_map(|unit| match unit {
-                FrozenUnit::Struct { name, .. }
-                | FrozenUnit::Enum { name, .. }
-                | FrozenUnit::TypeAlias { name, .. }
-                | FrozenUnit::Error { name, imported_from: None, .. }
-                | FrozenUnit::Constant { name, .. }
-                | FrozenUnit::Protocol { name, .. } => Some(name.as_str()),
-                FrozenUnit::Import(path, alias, _) => {
+                FrozenUnit::Struct(unit_items::Struct { name, .. })
+                | FrozenUnit::Enum(unit_items::Enum { name, .. })
+                | FrozenUnit::TypeAlias(unit_items::TypeAlias { name, .. })
+                | FrozenUnit::Error(unit_items::Error { name, imported_from: None, .. })
+                | FrozenUnit::Constant(unit_items::Constant { name, .. })
+                | FrozenUnit::Protocol(unit_items::Protocol { name, .. }) => Some(name.as_str()),
+                FrozenUnit::Import(unit_items::Import { path, alias, .. }) => {
                     Some(alias.as_deref().unwrap_or_else(|| path.rsplit("::").next().unwrap_or(path)))
                 }
                 _ => None,
