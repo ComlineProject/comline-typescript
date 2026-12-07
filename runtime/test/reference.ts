@@ -175,12 +175,12 @@ export class Reference {
     });
   }
 
-  /** Starts the reference, and checks it speaks protocol 1. */
+  /** Starts the reference, and checks it speaks protocol 2. */
   static async start(path = locate()): Promise<Reference> {
     if (!path) throw new Error(unavailable());
     const reference = new Reference(spawn(path, [], { stdio: ["pipe", "pipe", "pipe"] }));
     const [version] = await reference.ask([{ op: "version" }]);
-    if (version?.kind !== "version" || version.version.protocol !== 1) {
+    if (version?.kind !== "version" || version.version.protocol !== 2) {
       await reference.close();
       throw new Error(`comline-reference speaks an unknown protocol: ${JSON.stringify(version)}`);
     }

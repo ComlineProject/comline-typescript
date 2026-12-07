@@ -21,7 +21,7 @@ import { NotImplemented, decode, encode, hex, unhex, type Case } from "./ops.js"
 import type { Json } from "./values.js";
 
 /** The protocol's version: ops and reply fields are only ever added under it. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 /** The corpus's ops, as requests name them. */
 const CORPUS_OPS = [
