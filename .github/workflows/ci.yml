@@ -179,7 +179,7 @@ jobs:
       - name: Conformance - comline.call@1, comline.call@2, jsonrpc@1, comline.packed@1, comline.handshake@1
         run: |
           comline conformance --plain --impl "node dist/test/conformance-server.js" --corpus test/conformance \
-            --encoding comline.call@1 --encoding comline.call@2 --encoding jsonrpc@1 --encoding comline.packed@1 --encoding comline.handshake@1
+            --wire comline.call@1 --wire comline.call@2 --wire jsonrpc@1 --wire comline.packed@1 --wire comline.handshake@1
       # json@1 is partial (conformance-support.json): decoding doesn't reject
       # unknown variants or out-of-range integers (comline-typescript#57),
       # which are the only two cases that fail. It is run for the log, not
@@ -188,7 +188,7 @@ jobs:
         continue-on-error: true
         run: |
           comline conformance --plain --impl "node dist/test/conformance-server.js" --corpus test/conformance \
-            --encoding json@1
+            --wire json@1
 
   std_extra:
     name: std-extra - Node

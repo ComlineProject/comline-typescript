@@ -81,10 +81,10 @@ CONFORMANCE_BLESS=1 npm test          # rewrite conformance-report.json
 
 npm run build
 comline conformance --impl "node dist/test/conformance-server.js" \
-  --corpus test/conformance --encoding comline.packed@1   # repeat --encoding per wire entry
+  --corpus test/conformance --wire comline.packed@1   # repeat --wire per wire entry
 ```
 
-Without `--encoding` it runs every wire entry in the corpus, and fails on
+Without `--wire` it runs every wire entry in the corpus, and fails on
 `msgpack@1` (not implemented) and on `json@1`'s known failures (see
 `conformance-support.json`).
 
