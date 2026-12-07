@@ -2,16 +2,16 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import type { Call, CallOptions, Codec, Envelope, Framing } from "./contract.js";
+import type { Call, CallOptions, Codec, Outcome, Envelope } from "./contract.js";
 import { RuntimeError } from "./contract.js";
-import { ComlineHandshake, type Handshake } from "./handshake.js";
+import { Handshake1, type Handshake } from "./handshake.js";
 import type { Transport } from "./transport.js";
-import { DatagramFraming } from "./framing/datagram.js";
+import { Call1Envelope } from "./envelope/call1.js";
 
 /**
  * The consumer side. Frames a call, sends it, waits for the matching response,
- * and hands the generated stub the raw {@link Envelope} to decode. Generic over
- * the {@link Framing}; defaults to {@link DatagramFraming}.
+ * and hands the generated stub the raw {@link Outcome} to decode. Generic over
+ * the {@link Envelope}; defaults to {@link Call1Envelope}.
  */
 export class Client {
   private nextId = 0n;
@@ -19,59 +19,59 @@ export class Client {
   private constructor(
     private readonly transport: Transport,
     readonly codec: Codec,
-    readonly framing: Framing,
+    readonly envelope: Envelope,
   ) {}
 
   /**
    * Bind to a transport **without a handshake**. Use when the peer can't take
    * part (a legacy server); a mismatch then surfaces later as a decode or
-   * framing error. {@link Client.connect} is the checked path.
+   * envelope error. {@link Client.connect} is the checked path.
    */
   static unverified(
     transport: Transport,
     codec: Codec,
-    framing: Framing = new DatagramFraming(),
+    envelope: Envelope = new Call1Envelope(),
   ): Client {
-    return new Client(transport, codec, framing);
+    return new Client(transport, codec, envelope);
   }
 
   /**
-   * Bind and run `handshake`'s consumer side (`comline@1` unless given):
+   * Bind and run `handshake`'s consumer side (`comline.handshake@1` unless given):
    * refuse (`RuntimeError("handshake")`) if it does.
    */
   static async connect(
     transport: Transport,
     codec: Codec,
     irHash: bigint,
-    framing: Framing = new DatagramFraming(),
-    handshake: Handshake = new ComlineHandshake(),
+    envelope: Envelope = new Call1Envelope(),
+    handshake: Handshake = new Handshake1(),
   ): Promise<Client> {
     await handshake.initiate(transport, {
       irHash,
       wireFormat: codec.name,
-      framing: framing.name,
+      envelope: envelope.name,
     });
-    return new Client(transport, codec, framing);
+    return new Client(transport, codec, envelope);
   }
 
-  /** Make `call` with `params`, block for the response, return its {@link Envelope}. */
-  async call(call: Call, params: unknown, options?: CallOptions): Promise<Envelope> {
+  /** Make `call` with `params`, block for the response, return its {@link Outcome}. */
+  async call(call: Call, params: unknown, options?: CallOptions): Promise<Outcome> {
     const requestId = this.nextId++;
     await this.transport.send(
-      this.framing.encodeRequest(call, requestId, this.codec.encode(params, options?.layout)),
+      this.envelope.encodeRequest(call, requestId, this.codec.encode(params, options?.layout)),
     );
     const frame = await this.transport.recv();
-    const res = this.framing.decodeResponse(frame);
-    if (!res) throw this.framing.isPeerRefusal?.(frame) ? RuntimeError.peerRefused() : RuntimeError.framing();
-    if (res.requestId !== requestId) throw RuntimeError.framing();
-    return res.envelope;
+    const res = this.envelope.decodeResponse(frame);
+    if (!res) throw this.envelope.isPeerRefusal?.(frame) ? RuntimeError.peerRefused() : RuntimeError.envelope();
+    if (res.requestId !== requestId) throw RuntimeError.envelope();
+    return res.outcome;
   }
 
   /** Fire-and-forget: send the call, expect no response (a one-way function). */
   async notify(call: Call, params: unknown, options?: CallOptions): Promise<void> {
     const requestId = this.nextId++;
     await this.transport.send(
-      this.framing.encodeRequest(call, requestId, this.codec.encode(params, options?.layout)),
+      this.envelope.encodeRequest(call, requestId, this.codec.encode(params, options?.layout)),
     );
   }
 }

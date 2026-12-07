@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 /**
- * `packed@1`, matching the Rust runtime's `format::Packed`: a value is its
+ * `comline.packed@1`, matching the Rust runtime's `format::Packed`: a value is its
  * fields back to back, like a packed C struct.
  *
  * - Integers and floats are fixed-width little-endian; `bool` is one byte,
@@ -653,7 +653,7 @@ export function jsonShape(s: Shape | Layout): Shape {
 }
 
 /**
- * `packed@1` (`name === "packed@1"`): the smallest and fastest format, for
+ * `comline.packed@1` (`name === "comline.packed@1"`): the smallest and fastest format, for
  * peers that share the schema. Positional, so both directions need the
  * value's {@link Layout}; without one, encoding and decoding throw.
  */
@@ -662,7 +662,7 @@ export class PackedCodec implements Codec {
 
   encode(value: unknown, layout?: Layout): Uint8Array {
     if (layout === undefined) {
-      throw new TypeError("packed@1 encodes a value only with its layout");
+      throw new TypeError("comline.packed@1 encodes a value only with its layout");
     }
     const w = new Writer();
     write(w, layout, value);
@@ -672,7 +672,7 @@ export class PackedCodec implements Codec {
   /** `layout` must be a {@link Layout}; a JSON {@link Shape} says too little. */
   decode<T>(bytes: Uint8Array, layout?: Shape | Layout): T {
     if (layout === undefined) {
-      throw new TypeError("packed@1 decodes a value only with its layout");
+      throw new TypeError("comline.packed@1 decodes a value only with its layout");
     }
     const r = new Reader(bytes);
     const value = read(r, layout as Layout);

@@ -5,23 +5,23 @@ import { currentCore, loadedCore } from "../src/core/core.js";
 import { MAX_WAITING, Wire } from "../src/core/wire.js";
 import {
   Connection,
-  Datagram2Framing,
+  Call2Envelope,
   JsonCodec,
-  JsonRpcConnectionFraming,
+  JsonRpcConnectionEnvelope,
   RuntimeError,
   call,
   duplex,
   type Call,
-  type ConnectionFraming,
+  type ConnectionEnvelope,
   type Dispatch,
-  type Envelope,
+  type Outcome,
   type Frame,
   type Kind,
   type Reply,
 } from "../src/index.js";
 
 // `Connection` on the Comline core: what the binding adds over the
-// TypeScript framing and state (busy-queueing, STALE, malformed frames,
+// TypeScript envelope and state (busy-queueing, STALE, malformed frames,
 // JSON-RPC's absent bodies and escaped names, freeing, poisoning).
 // `core-connection-poison.test.ts` poisons the realm's instance in a process
 // of its own.
@@ -52,12 +52,12 @@ function wireOf(conn: Connection): Wire | undefined {
   return (conn as unknown as { wire: Wire | undefined }).wire;
 }
 
-async function pair(framing: () => ConnectionFraming = () => new Datagram2Framing()) {
+async function pair(envelope: () => ConnectionEnvelope = () => new Call2Envelope()) {
   const [dialler, acceptor] = duplex();
   const codec = new JsonCodec();
   const [client, server] = await Promise.all([
-    Connection.connect(dialler, codec, IR_HASH, framing()),
-    Connection.accept(acceptor, codec, IR_HASH, framing()),
+    Connection.connect(dialler, codec, IR_HASH, envelope()),
+    Connection.accept(acceptor, codec, IR_HASH, envelope()),
   ]);
   const echo = new Echo();
   server.provide(ECHO, echo);
@@ -66,19 +66,19 @@ async function pair(framing: () => ConnectionFraming = () => new Datagram2Framin
 
 const ECHO_CALL: Call = call(0, "echo");
 
-function okText(codec: JsonCodec, envelope: Envelope): string {
-  assert.ok("ok" in envelope, `not ok: ${JSON.stringify(envelope)}`);
-  return codec.decode<string>(envelope.ok);
+function okText(codec: JsonCodec, outcome: Outcome): string {
+  assert.ok("ok" in outcome, `not ok: ${JSON.stringify(outcome)}`);
+  return codec.decode<string>(outcome.ok);
 }
 
-test("connect and accept run on the core with a built-in framing", async () => {
+test("connect and accept run on the core with a built-in envelope", async () => {
   // JSON-RPC params are an array or an object, as generated code sends them.
-  const cases: [() => ConnectionFraming, unknown][] = [
-    [() => new Datagram2Framing(), "hi"],
-    [() => new JsonRpcConnectionFraming(), ["hi"]],
+  const cases: [() => ConnectionEnvelope, unknown][] = [
+    [() => new Call2Envelope(), "hi"],
+    [() => new JsonRpcConnectionEnvelope(), ["hi"]],
   ];
-  for (const [framing, params] of cases) {
-    const { client, server, dialler, codec } = await pair(framing);
+  for (const [envelope, params] of cases) {
+    const { client, server, dialler, codec } = await pair(envelope);
     assert.ok(wireOf(client) && wireOf(server));
     const reply = await client.call(ECHO, ECHO_CALL, params);
     assert.ok("ok" in reply, JSON.stringify(reply));
@@ -87,8 +87,8 @@ test("connect and accept run on the core with a built-in framing", async () => {
   }
 });
 
-test("a custom ConnectionFraming runs on the TypeScript", async () => {
-  class Mine extends Datagram2Framing {}
+test("a custom ConnectionEnvelope runs on the TypeScript", async () => {
+  class Mine extends Call2Envelope {}
   const { client, server, dialler, codec } = await pair(() => new Mine());
   assert.equal(wireOf(client), undefined);
   assert.equal(wireOf(server), undefined);
@@ -152,12 +152,12 @@ test("a reply to a call that timed out is STALE on the core, and dropped", async
 });
 
 test("a malformed frame closes a connection on the core, failing its calls", async () => {
-  for (const [framing, bad] of [
-    [() => new Datagram2Framing(), new Uint8Array([9, 9, 9])],
-    [() => new JsonRpcConnectionFraming(), enc.encode("{not json")],
+  for (const [envelope, bad] of [
+    [() => new Call2Envelope(), new Uint8Array([9, 9, 9])],
+    [() => new JsonRpcConnectionEnvelope(), enc.encode("{not json")],
   ] as const) {
     const [mine, theirs] = duplex();
-    const conn = Connection.unverified(mine, new JsonCodec(), framing());
+    const conn = Connection.unverified(mine, new JsonCodec(), envelope());
     assert.ok(wireOf(conn));
     const waiting = conn.call(ECHO, ECHO_CALL, "x");
     await theirs.recv();
@@ -170,7 +170,7 @@ test("a malformed frame closes a connection on the core, failing its calls", asy
 
 test("jsonrpc@1 on the core: absent params or error data, and a null result, read as null", async () => {
   const [mine, theirs] = duplex();
-  const conn = Connection.unverified(mine, new JsonCodec(), new JsonRpcConnectionFraming());
+  const conn = Connection.unverified(mine, new JsonCodec(), new JsonRpcConnectionEnvelope());
   assert.ok(wireOf(conn));
   const seen: string[] = [];
   conn.provide(ECHO, {
@@ -201,7 +201,7 @@ test("jsonrpc@1 on the core: absent params or error data, and a null result, rea
 
 test("jsonrpc@1 on the core: a method name spelled with escapes is unescaped", async () => {
   const [mine, theirs] = duplex();
-  const conn = Connection.unverified(mine, new JsonCodec(), new JsonRpcConnectionFraming());
+  const conn = Connection.unverified(mine, new JsonCodec(), new JsonRpcConnectionEnvelope());
   assert.ok(wireOf(conn));
   const names: string[] = [];
   conn.provide(ECHO, {

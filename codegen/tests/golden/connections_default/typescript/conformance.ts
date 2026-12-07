@@ -69,7 +69,7 @@ export class ChatDispatcher implements Dispatch {
         }
     }
 
-    /** Provide this protocol on `conn`: the peer's calls to it come here. Open `conn` with the package's `accept` / `connect`, which run `comline@2` with this package's facts, or let the package's `serve` / `connect` do it. */
+    /** Provide this protocol on `conn`: the peer's calls to it come here. Open `conn` with the package's `accept` / `connect`, which run `comline.handshake@2` with this package's facts, or let the package's `serve` / `connect` do it. */
     provideOn(conn: Connection): void {
         conn.provide(ChatDispatcher.PROTOCOL, this);
     }
@@ -155,7 +155,7 @@ export class EventsDispatcher implements Dispatch {
         }
     }
 
-    /** Provide this protocol on `conn`: the peer's calls to it come here. Open `conn` with the package's `accept` / `connect`, which run `comline@2` with this package's facts, or let the package's `serve` / `connect` do it. */
+    /** Provide this protocol on `conn`: the peer's calls to it come here. Open `conn` with the package's `accept` / `connect`, which run `comline.handshake@2` with this package's facts, or let the package's `serve` / `connect` do it. */
     provideOn(conn: Connection): void {
         conn.provide(EventsDispatcher.PROTOCOL, this);
     }

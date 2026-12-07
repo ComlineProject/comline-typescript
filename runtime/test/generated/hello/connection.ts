@@ -17,7 +17,7 @@ import {
     Connection,
     type Transport,
 } from "@comline/runtime";
-import { HelloHandshake } from "acme-encodings";
+import { HelloHandshake } from "acme-wire";
 import * as ns_hello from "./hello.js";
 import { CONNECTION_IR_HASH, Format } from "./wire.js";
 

@@ -6,11 +6,11 @@ import {
     Server,
     RuntimeError,
     resolveKind,
-    DatagramFraming,
+    Call1Envelope,
     PackedCodec,
     type Codec,
     type Dispatch,
-    type Framing,
+    type Envelope,
     type Kind,
     type Layout,
     type Reply,
@@ -143,8 +143,8 @@ export class ChatClient {
         this.client = client;
     }
 
-    static async connect(transport: Transport, codec: Codec = Format, framing: Framing = new DatagramFraming()): Promise<ChatClient> {
-        return new ChatClient(await Client.connect(transport, codec, IR_HASH, framing));
+    static async connect(transport: Transport, codec: Codec = Format, envelope: Envelope = new Call1Envelope()): Promise<ChatClient> {
+        return new ChatClient(await Client.connect(transport, codec, IR_HASH, envelope));
     }
 
     async send(params: ChatSendParams): Promise<Message> {
@@ -178,7 +178,7 @@ export class ChatClient {
     }
 }
 
-export function serveChat(impl: Chat, transport: Transport, codec: Codec = Format, framing: Framing = new DatagramFraming()): Promise<void> {
-    return new Server(new ChatDispatcher(impl), codec, framing).serve(transport, IR_HASH);
+export function serveChat(impl: Chat, transport: Transport, codec: Codec = Format, envelope: Envelope = new Call1Envelope()): Promise<void> {
+    return new Server(new ChatDispatcher(impl), codec, envelope).serve(transport, IR_HASH);
 }
 

@@ -6,11 +6,11 @@ import {
     Server as $Server,
     RuntimeError as $RuntimeError,
     resolveKind,
-    DatagramFraming as $DatagramFraming,
+    Call1Envelope as $Call1Envelope,
     type Codec as $Codec,
     type Connection as $Connection,
     type Dispatch as $Dispatch,
-    type Framing as $Framing,
+    type Envelope as $Envelope,
     type Kind as $Kind,
     type Layout as $Layout,
     type Peer as $Peer,
@@ -22,7 +22,7 @@ import { Format } from "./wire.js";
 
 /** Canonical digest of the frozen IR this file was generated from — the
 *  two ends of a connection must agree on it. */
-export const IR_HASH = 0xc476eda7b5c9fc5an;
+export const IR_HASH = 0x1a375191ddfdafaen;
 
 export interface Layout {
     a: number;
@@ -84,11 +84,11 @@ export interface Transport {
 
 export const TransportLayout: $Layout = { struct: [["a", "u8"]] };
 
-export interface Framing {
+export interface Envelope {
     a: number;
 }
 
-export const FramingLayout: $Layout = { struct: [["a", "u8"]] };
+export const EnvelopeLayout: $Layout = { struct: [["a", "u8"]] };
 
 export interface RuntimeError {
     a: number;
@@ -96,11 +96,11 @@ export interface RuntimeError {
 
 export const RuntimeErrorLayout: $Layout = { struct: [["a", "u8"]] };
 
-export interface DatagramFraming {
+export interface Call1Envelope {
     a: number;
 }
 
-export const DatagramFramingLayout: $Layout = { struct: [["a", "u8"]] };
+export const Call1EnvelopeLayout: $Layout = { struct: [["a", "u8"]] };
 
 export interface PackedCodec {
     a: number;
@@ -283,16 +283,16 @@ export interface LockClientParams {
 export const LockClientParamsLayout: $Layout = { struct: [["t", () => TransportLayout]] };
 
 export interface LockPeerParams {
-    f: DatagramFraming;
+    f: Call1Envelope;
     p: PackedCodec;
 }
 
 /** @internal */
-export const LockPeerParamsLayout: $Layout = { struct: [["f", () => DatagramFramingLayout], ["p", () => PackedCodecLayout]] };
+export const LockPeerParamsLayout: $Layout = { struct: [["f", () => Call1EnvelopeLayout], ["p", () => PackedCodecLayout]] };
 
 export interface Lock {
     then_(params: LockThenParams): globalThis.Promise<Server>;
-    client_(params: LockClientParams): globalThis.Promise<Framing>;
+    client_(params: LockClientParams): globalThis.Promise<Envelope>;
     peer_(params: LockPeerParams): globalThis.Promise<RuntimeError>;
 }
 
@@ -324,7 +324,7 @@ export class LockDispatcher implements $Dispatch {
             case 1: {
                 try {
                     const p = codec.decode<LockClientParams>(params, LockClientParamsLayout);
-                    reply.ok(codec.encode((await this.impl.client_(p)) ?? null, FramingLayout));
+                    reply.ok(codec.encode((await this.impl.client_(p)) ?? null, EnvelopeLayout));
                 } catch {
                     reply.fault();
                 }
@@ -352,8 +352,8 @@ export class LockClient {
         this.client = client;
     }
 
-    static async connect(transport: $Transport, codec: $Codec = Format, framing: $Framing = new $DatagramFraming()): globalThis.Promise<LockClient> {
-        return new LockClient(await $Client.connect(transport, codec, IR_HASH, framing));
+    static async connect(transport: $Transport, codec: $Codec = Format, envelope: $Envelope = new $Call1Envelope()): globalThis.Promise<LockClient> {
+        return new LockClient(await $Client.connect(transport, codec, IR_HASH, envelope));
     }
 
     async then_(params: LockThenParams): globalThis.Promise<Server> {
@@ -363,9 +363,9 @@ export class LockClient {
         throw $RuntimeError.remote(env.err.id);
     }
 
-    async client_(params: LockClientParams): globalThis.Promise<Framing> {
+    async client_(params: LockClientParams): globalThis.Promise<Envelope> {
         const env = await this.client.call({ id: 1, name: "client" }, params, { layout: LockClientParamsLayout });
-        if ("ok" in env) return this.client.codec.decode<Framing>(env.ok, FramingLayout);
+        if ("ok" in env) return this.client.codec.decode<Envelope>(env.ok, EnvelopeLayout);
         if ("fault" in env) throw $RuntimeError.provider();
         throw $RuntimeError.remote(env.err.id);
     }
@@ -378,7 +378,7 @@ export class LockClient {
     }
 }
 
-export function serveLock(impl: Lock, transport: $Transport, codec: $Codec = Format, framing: $Framing = new $DatagramFraming()): globalThis.Promise<void> {
-    return new $Server(new LockDispatcher(impl), codec, framing).serve(transport, IR_HASH);
+export function serveLock(impl: Lock, transport: $Transport, codec: $Codec = Format, envelope: $Envelope = new $Call1Envelope()): globalThis.Promise<void> {
+    return new $Server(new LockDispatcher(impl), codec, envelope).serve(transport, IR_HASH);
 }
 

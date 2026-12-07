@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// A `Connection`'s framing and state on the Comline core: one ABI connection
+// A `Connection`'s envelope and state on the Comline core: one ABI connection
 // (`comline_connection_*`) per `Connection`, in `NONE` handshake mode (the
 // `Handshake` plug-in has already run) and `unordered`, as the TypeScript
 // `Connection` has always matched replies. The read loop, scheduling and
@@ -11,7 +11,7 @@
 import {
   EventFlag,
   EventKind,
-  Envelope as EnvelopeTag,
+  Outcome as OutcomeTag,
   Handshake,
   MAX_FRAME_CEILING,
   Status,
@@ -20,8 +20,8 @@ import {
   type Event,
 } from "#core/comline.mjs";
 
-import type { Call, Envelope, Frame, RequestCall } from "../contract.js";
-import { FRAMING_DATAGRAM2, FRAMING_DATAGRAM3, FRAMING_JSONRPC } from "../handshake.js";
+import type { Call, Outcome, Frame, RequestCall } from "../contract.js";
+import { ENVELOPE_CALL2, ENVELOPE_CALL3, ENVELOPE_JSONRPC } from "../handshake.js";
 import type { Core } from "./core.js";
 
 /**
@@ -65,11 +65,11 @@ export function release(pooled: Uint8Array | undefined): void {
   if (free.length < POOL_DEPTH) free.push(pooled);
 }
 
-/** Whether the core carries `framing` (the built-in framings the ABI has). */
-export function coreFraming(
+/** Whether the core carries `envelope` (the built-in envelopes the ABI has). */
+export function coreEnvelope(
   name: string,
-): name is typeof FRAMING_DATAGRAM2 | typeof FRAMING_DATAGRAM3 | typeof FRAMING_JSONRPC {
-  return name === FRAMING_DATAGRAM2 || name === FRAMING_DATAGRAM3 || name === FRAMING_JSONRPC;
+): name is typeof ENVELOPE_CALL2 | typeof ENVELOPE_CALL3 | typeof ENVELOPE_JSONRPC {
+  return name === ENVELOPE_CALL2 || name === ENVELOPE_CALL3 || name === ENVELOPE_JSONRPC;
 }
 
 /**
@@ -85,20 +85,20 @@ export class Wire {
   constructor(
     private readonly core: Core,
     private readonly conn: AbiConnection,
-    private readonly framing: typeof FRAMING_DATAGRAM2 | typeof FRAMING_DATAGRAM3 | typeof FRAMING_JSONRPC,
+    private readonly envelope: typeof ENVELOPE_CALL2 | typeof ENVELOPE_CALL3 | typeof ENVELOPE_JSONRPC,
   ) {}
 
-  static open(core: Core, framing: string): Wire | undefined {
-    if (!coreFraming(framing)) return undefined;
+  static open(core: Core, envelope: string): Wire | undefined {
+    if (!coreEnvelope(envelope)) return undefined;
     const conn = core.connectionNew({
-      framing,
+      envelope,
       handshake: Handshake.NONE,
       unordered: true,
       maxWaiting: MAX_WAITING,
       // TypeScript's `Connection` has no frame limit (ts#80): keep it so.
       maxFrame: MAX_FRAME_CEILING,
     });
-    const wire = new Wire(core, conn, framing);
+    const wire = new Wire(core, conn, envelope);
     core.track(wire);
     // A safety net only: a `Connection` frees its wire when it closes.
     unreached.register(wire, conn, wire);
@@ -113,8 +113,8 @@ export class Wire {
   feed(frame: Uint8Array): Frame | "stale" | undefined {
     const fed = this.conn.feed(frame);
     if (fed.status !== Status.OK) {
-      if (fed.status === Status.ERR_FRAMING || fed.status === Status.ERR_FRAME_TOO_LARGE) return undefined;
-      this.core.check(fed.status, "framing");
+      if (fed.status === Status.ERR_ENVELOPE || fed.status === Status.ERR_FRAME_TOO_LARGE) return undefined;
+      this.core.check(fed.status, "envelope");
     }
     const ev = fed.event;
     const flags = ev.flags;
@@ -129,7 +129,7 @@ export class Wire {
           oneWay: (flags & EventFlag.ONE_WAY) !== 0,
         };
       case EventKind.REPLY:
-        return { kind: "reply", protocol: undefined, requestId: ev.requestId, envelope: envelope(ev, body) };
+        return { kind: "reply", protocol: undefined, requestId: ev.requestId, outcome: outcome(ev, body) };
       case EventKind.STALE:
         return "stale";
       default:
@@ -155,55 +155,55 @@ export class Wire {
     body: Uint8Array,
     expectsReply: boolean,
   ): (Encoded & { requestId: bigint }) | "busy" {
-    const name = this.framing === FRAMING_JSONRPC ? call.name : "";
-    const bound = encodeBound({ framing: this.framing, kind: "request", bodyLen: body.length, protocol, name, expectsReply });
+    const name = this.envelope === ENVELOPE_JSONRPC ? call.name : "";
+    const bound = encodeBound({ envelope: this.envelope, kind: "request", bodyLen: body.length, protocol, name, expectsReply });
     if (body.length < POOL_FROM) {
       const out = this.conn.encodeRequest(protocol, call.id, name, expectsReply, body, bound);
       if (out.status === Status.ERR_BUSY) return "busy";
-      this.core.check(out.status, "framing");
+      this.core.check(out.status, "envelope");
       return { frame: out.bytes!, pooled: undefined, requestId: out.requestId! };
     }
     const pooled = take(bound);
     const out = this.conn.encodeRequestInto(pooled.subarray(0, bound), protocol, call.id, name, expectsReply, body);
     if (out.status !== Status.OK) release(pooled);
     if (out.status === Status.ERR_BUSY) return "busy";
-    this.core.check(out.status, "framing");
+    this.core.check(out.status, "envelope");
     return { frame: pooled.subarray(0, out.written), pooled, requestId: out.requestId! };
   }
 
   /** Frame the reply to request `requestId`. */
-  encodeReply(protocol: number, requestId: bigint, reply: Envelope): Encoded {
+  encodeReply(protocol: number, requestId: bigint, reply: Outcome): Encoded {
     const [tag, errorId, body] =
       "ok" in reply
-        ? [EnvelopeTag.OK, 0, reply.ok]
+        ? [OutcomeTag.OK, 0, reply.ok]
         : "err" in reply
-          ? [EnvelopeTag.ERR, reply.err.id, reply.err.body]
-          : [EnvelopeTag.FAULT, 0, EMPTY];
+          ? [OutcomeTag.ERR, reply.err.id, reply.err.body]
+          : [OutcomeTag.FAULT, 0, EMPTY];
     const bound = encodeBound({
-      framing: this.framing,
+      envelope: this.envelope,
       kind: "reply",
       bodyLen: body.length,
       protocol,
-      envelope: tag,
+      outcome: tag,
       requestId,
       errorId,
     });
     if (body.length < POOL_FROM) {
       const out = this.conn.encodeReply(protocol, requestId, tag, errorId, body, bound);
-      this.core.check(out.status, "framing");
+      this.core.check(out.status, "envelope");
       return { frame: out.bytes!, pooled: undefined };
     }
     const pooled = take(bound);
     const out = this.conn.encodeReplyInto(pooled.subarray(0, bound), protocol, requestId, tag, errorId, body);
     if (out.status !== Status.OK) release(pooled);
-    this.core.check(out.status, "framing");
+    this.core.check(out.status, "envelope");
     return { frame: pooled.subarray(0, out.written), pooled };
   }
 
   /** Stop waiting on `requestId` (it timed out, or its send failed). */
   abandon(requestId: bigint): void {
     if (this.#freed) return;
-    this.core.check(this.conn.abandon(requestId), "framing");
+    this.core.check(this.conn.abandon(requestId), "envelope");
   }
 
   /** Free the ABI connection; idempotent. */
@@ -221,11 +221,11 @@ const EMPTY = new Uint8Array(0);
 /** Frees the ABI connection of a wire dropped without `free()`. */
 const unreached = new FinalizationRegistry<AbiConnection>((conn) => conn.free());
 
-function envelope(ev: Event, body: Uint8Array): Envelope {
-  switch (ev.envelope) {
-    case EnvelopeTag.OK:
+function outcome(ev: Event, body: Uint8Array): Outcome {
+  switch (ev.outcome) {
+    case OutcomeTag.OK:
       return { ok: body };
-    case EnvelopeTag.ERR:
+    case OutcomeTag.ERR:
       return { err: { id: ev.errorId, body } };
     default:
       return { fault: true };

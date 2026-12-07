@@ -14,16 +14,16 @@ test("loadCore loads the vendored core, once", async () => {
   assert.equal(core.poisoned, false);
 });
 
-test("the vendored core is ABI 0.2", async () => {
+test("the vendored core is ABI 0.3", async () => {
   const core = await loadCore();
   assert.equal(ABI_MAJOR, 0);
-  assert.equal(ABI_MINOR, 2);
-  assert.equal(core.abiVersion(), (0 << 16) | 2);
+  assert.equal(ABI_MINOR, 3);
+  assert.equal(core.abiVersion(), (0 << 16) | 3);
 });
 
 test("the core's nameHash is the TypeScript nameHash", async () => {
   const core = await loadCore();
-  for (const name of ["comline", "comline@1", "datagram@2", "packed@1", "jsonrpc@1", "", "naïve"]) {
+  for (const name of ["comline", "comline.handshake@1", "comline.call@2", "comline.packed@1", "jsonrpc@1", "", "naïve"]) {
     assert.deepEqual(core.nameHash(name), { status: Status.OK, hash: nameHash(name) }, name);
   }
 });
@@ -81,9 +81,9 @@ test("every name-hash vector: the core and the TypeScript both give the vector's
 
 test("every handshake vector: the core and the TypeScript encode, accept and refuse alike", async () => {
   const core = await loadedCore();
-  const all = cases("handshake").filter((c) => c.op === "handshake");
+  const all = cases("handshake-1").filter((c) => c.op === "handshake");
   assert.ok(all.some((c) => c.expect === "reject") && all.some((c) => c.expect !== "reject"));
-  const valid = core.handshakeEncode(1n, "json@1", "datagram@1", 0);
+  const valid = core.handshakeEncode(1n, "json@1", "comline.call@1", 0);
   for (const c of all) {
     const bytes = unhex(c.bytes);
     if (c.expect === "reject") {
@@ -96,10 +96,10 @@ test("every handshake vector: the core and the TypeScript encode, accept and ref
     const facts = {
       irHash: BigInt(c.input!.ir_hash as string),
       wireFormat: c.input!.wire_format as string,
-      framing: c.input!.framing as string,
+      envelope: c.input!.envelope as string,
       capabilities: c.input!.capabilities as number,
     };
-    assert.deepEqual(core.handshakeEncode(facts.irHash, facts.wireFormat, facts.framing, facts.capabilities), bytes, c.id);
+    assert.deepEqual(core.handshakeEncode(facts.irHash, facts.wireFormat, facts.envelope, facts.capabilities), bytes, c.id);
     assert.deepEqual(new HandshakeFrame(facts).encode(), bytes, c.id);
     // Decoded alike: the core's peer is the TypeScript's frame.
     const ts = HandshakeFrame.decode(bytes)!;
@@ -108,7 +108,7 @@ test("every handshake vector: the core and the TypeScript encode, accept and ref
     assert.deepEqual(peer, {
       irHash: ts.irHash,
       wireFormat: ts.wireFormat,
-      framing: ts.framing,
+      envelope: ts.envelope,
       capabilities: ts.capabilities,
     });
     core.handshakeCheck(bytes, bytes);
@@ -117,13 +117,13 @@ test("every handshake vector: the core and the TypeScript encode, accept and ref
 
 test("every handshake_check vector: the core and the TypeScript accept and refuse alike", async () => {
   const core = await loadedCore();
-  const all = cases("handshake").filter((c) => c.op === "handshake_check");
+  const all = cases("handshake-1").filter((c) => c.op === "handshake_check");
   assert.ok(all.some((c) => c.expect === "reject") && all.some((c) => c.expect !== "reject"));
   for (const c of all) {
     const ours = core.handshakeEncode(
       BigInt(c.input!.ir_hash as string),
       c.input!.wire_format as string,
-      c.input!.framing as string,
+      c.input!.envelope as string,
       c.input!.capabilities as number,
     );
     const bytes = unhex(c.bytes);
@@ -145,23 +145,23 @@ test("random names: the core's nameHash is the TypeScript's", async () => {
 test("random handshakes: the core and the TypeScript encode alike and agree on every check", async () => {
   const core = await loadedCore();
   const next = rng(0x4a5d5);
-  const names = ["json@1", "packed@1", "msgpack@1", "datagram@1", "datagram@2", "jsonrpc@1"];
+  const names = ["json@1", "comline.packed@1", "msgpack@1", "comline.call@1", "comline.call@2", "jsonrpc@1"];
   const pick = () => (next() < 0.5 ? names[Math.floor(next() * names.length)]! : randomName(next));
   for (let i = 0; i < 3000; i++) {
     const facts = {
       irHash: next() < 0.1 ? -randomU64(next) : randomU64(next), // negatives wrap to 64 bits on both
       wireFormat: pick(),
-      framing: pick(),
+      envelope: pick(),
       capabilities: next() < 0.2 ? undefined : Math.floor(next() * 2 ** 32),
     };
-    const ours = core.handshakeEncode(facts.irHash, facts.wireFormat, facts.framing, facts.capabilities);
+    const ours = core.handshakeEncode(facts.irHash, facts.wireFormat, facts.envelope, facts.capabilities);
     assert.deepEqual(ours, new HandshakeFrame(facts).encode(), JSON.stringify({ ...facts, irHash: String(facts.irHash) }));
 
     // A peer frame: the same, a field changed, a byte flipped, cut or grown.
     let peer: Uint8Array = ours.slice();
     const r = next();
     if (r < 0.2) {
-      peer = core.handshakeEncode(facts.irHash, facts.wireFormat, facts.framing, Math.floor(next() * 2 ** 32));
+      peer = core.handshakeEncode(facts.irHash, facts.wireFormat, facts.envelope, Math.floor(next() * 2 ** 32));
     } else if (r < 0.6) {
       peer[Math.floor(next() * peer.length)]! ^= 1 << Math.floor(next() * 8);
     } else if (r < 0.7) {
@@ -195,9 +195,9 @@ const isKind = (kind: RuntimeErrorKind) => (e: unknown) => e instanceof RuntimeE
 
 test("every status maps to success only when it's OK", () => {
   const mapped: [number, RuntimeErrorKind][] = [
-    [Status.ERR_FRAMING, "framing"],
+    [Status.ERR_ENVELOPE, "envelope"],
     [Status.ERR_PEER_REFUSED, "peerRefused"],
-    [Status.ERR_UNKNOWN_FRAMING, "framing"],
+    [Status.ERR_UNKNOWN_ENVELOPE, "envelope"],
     [Status.ERR_HANDSHAKE, "handshake"],
     [Status.ERR_FRAME_TOO_LARGE, "frameTooLarge"],
     [Status.ERR_BUSY, "busy"],

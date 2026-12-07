@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 /**
- * The framing-agnostic RPC contract — the TypeScript mirror of
+ * The envelope-agnostic RPC contract — the TypeScript mirror of
  * `comline-runtime`'s `contract` module. Generated bindings and (later) a
  * `Client` / `Server` are written against these types.
  */
@@ -16,7 +16,7 @@ import type { Layout } from "./packed.js";
 export type RuntimeErrorKind =
   | "transport" // the transport failed to send or receive
   | "serialization" // a payload would not encode / decode against its type
-  | "framing" // the call frame was malformed
+  | "envelope" // the call frame was malformed
   | "peerRefused" // the peer says it couldn't read a request, and not which (JSON-RPC's `null` id)
   | "timeout" // no response within the call's window
   | "unknownCall" // the peer addressed a call this side does not have
@@ -27,10 +27,10 @@ export type RuntimeErrorKind =
   | "busy" // the connection is in use by another call
   | "boundExceeded" // a value is over its type's bound (core#98); `measure` says which
   | "poisoned" // the core trapped; it's discarded and the next connection loads a fresh one
-  | "refused" // the `comline@2` handshake refused the connection; `refusal` says why and who
-  | "unavailable"; // the call wasn't sent: `comline@2` found the peer can't take it; `unavailable` says which
+  | "refused" // the `comline.handshake@2` handshake refused the connection; `refusal` says why and who
+  | "unavailable"; // the call wasn't sent: `comline.handshake@2` found the peer can't take it; `unavailable` says which
 
-/** Why the `comline@2` handshake refused, and which end did (its reason codes, by name). */
+/** Why the `comline.handshake@2` handshake refused, and which end did (its reason codes, by name). */
 export interface Refusal {
   readonly reason: RefusalReason;
   readonly side: "initiator" | "responder";
@@ -38,20 +38,20 @@ export interface Refusal {
   readonly protocol?: number;
 }
 
-/** `comline@2`'s reason codes, by name: stable, never renumbered. */
+/** `comline.handshake@2`'s reason codes, by name: stable, never renumbered. */
 export type RefusalReason =
   | "malformed"
   | "handshake_version"
   | "exchange_mismatch"
   | "package_mismatch"
-  | "encoding_mismatch"
+  | "wire_mismatch"
   | "line_mismatch"
   | "same_version_differs"
   | "newer_consumer"
   | "unknown_protocol";
 
 /**
- * A call `comline@2` stopped before it was sent, or a protocol it wouldn't
+ * A call `comline.handshake@2` stopped before it was sent, or a protocol it wouldn't
  * let this end provide: which, and why.
  */
 export interface Unavailable {
@@ -98,8 +98,8 @@ export class RuntimeError extends Error {
   static serialization(): RuntimeError {
     return new RuntimeError("serialization");
   }
-  static framing(): RuntimeError {
-    return new RuntimeError("framing");
+  static envelope(): RuntimeError {
+    return new RuntimeError("envelope");
   }
   static peerRefused(): RuntimeError {
     return new RuntimeError("peerRefused");
@@ -135,7 +135,7 @@ export class RuntimeError extends Error {
   static poisoned(): RuntimeError {
     return new RuntimeError("poisoned");
   }
-  /** The `comline@2` handshake refused: raised on both ends. */
+  /** The `comline.handshake@2` handshake refused: raised on both ends. */
   static refused(refusal: Refusal): RuntimeError {
     const e = new RuntimeError("refused");
     e.message = `the ${refusal.side} refused the connection: ${refusal.reason}`;
@@ -166,9 +166,9 @@ export class RuntimeError extends Error {
 }
 
 /**
- * How a call is addressed on the wire. A datagram framing carries the ordinal
- * (`id`); a name-oriented framing (JSON-RPC) carries the method `name`. A
- * generated stub supplies both and lets the framing pick.
+ * How a call is addressed on the wire. A `comline.call` envelope carries the ordinal
+ * (`id`); a name-oriented envelope (JSON-RPC) carries the method `name`. A
+ * generated stub supplies both and lets the envelope pick.
  */
 export type Kind = { id: number } | { name: string };
 
@@ -181,7 +181,7 @@ export function resolveKind(kind: Kind, calls: readonly string[]): number | unde
   return i === -1 ? undefined : i;
 }
 
-/** A `Call` a generated stub passes — both addresses, the framing picks one. */
+/** A `Call` a generated stub passes — both addresses, the envelope picks one. */
 export interface Call {
   readonly id: number;
   readonly name: string;
@@ -201,7 +201,7 @@ export function call(id: number, name: string): Call {
  * provider detail, and inventing one would leak an implementation's internals
  * to every caller.
  */
-export type Envelope =
+export type Outcome =
   | { readonly ok: Uint8Array }
   | { readonly err: { readonly id: number; readonly body: Uint8Array } }
   | { readonly fault: true };
@@ -210,19 +210,19 @@ export type Envelope =
  * What a dispatched handler recorded — nothing (one-way), an ok, a schema
  * error, or a fault.
  */
-export type Outcome =
+export type OutcomeKind =
   | { readonly kind: "none" }
   | { readonly kind: "ok" }
   | { readonly kind: "err"; readonly id: number }
   | { readonly kind: "fault" };
 
 /**
- * The framing-agnostic sink a generated dispatcher writes its result into. The
- * `Server` (a later PR) turns the {@link Outcome} + body into whatever envelope
- * the active framing wants.
+ * The envelope-agnostic sink a generated dispatcher writes its result into. The
+ * `Server` (a later PR) turns the {@link OutcomeKind} + body into whatever outcome
+ * the active envelope wants.
  */
 export class Reply {
-  outcome: Outcome = { kind: "none" };
+  outcome: OutcomeKind = { kind: "none" };
   body: Uint8Array = new Uint8Array(0);
 
   ok(body: Uint8Array): void {
@@ -257,7 +257,7 @@ export interface Codec {
   readonly name: string;
   /**
    * `layout`, from generated code, is the value's type. A self-describing
-   * format (JSON) ignores it; a positional one (`packed@1`) needs it.
+   * format (JSON) ignores it; a positional one (`comline.packed@1`) needs it.
    */
   encode(value: unknown, layout?: Layout): Uint8Array;
   /**
@@ -299,7 +299,7 @@ export interface Peer {
   /** Typed data the application keeps on this connection. */
   readonly extensions: Extensions;
   /** Call `call` on the peer's `protocol` and wait for the reply. */
-  call(protocol: number, call: Call, params: unknown, options?: CallOptions): Promise<Envelope>;
+  call(protocol: number, call: Call, params: unknown, options?: CallOptions): Promise<Outcome>;
   /** Send a one-way call: no reply is awaited. */
   notify(protocol: number, call: Call, params: unknown, options?: CallOptions): Promise<void>;
 }
@@ -308,7 +308,7 @@ export interface CallOptions {
   /** Give up after this many milliseconds with `RuntimeError("timeout")`. */
   readonly timeoutMs?: number;
   /**
-   * The params' {@link Layout}, which a positional codec (`packed@1`) needs
+   * The params' {@link Layout}, which a positional codec (`comline.packed@1`) needs
    * to encode them. Generated code always passes it.
    */
   readonly layout?: Layout;
@@ -340,7 +340,7 @@ export class Extensions {
   }
 }
 
-/** Whichever call address a framing put on the wire. */
+/** Whichever call address a envelope put on the wire. */
 export type RequestCall = { readonly id: number } | { readonly name: string };
 
 /** A decoded request frame. */
@@ -352,14 +352,14 @@ export interface DecodedRequest {
 }
 
 /**
- * A decoded {@link ConnectionFraming} frame: the peer calls one of this
+ * A decoded {@link ConnectionEnvelope} frame: the peer calls one of this
  * side's protocols, or answers a call this side made.
  */
 export type Frame =
   | {
       readonly kind: "request";
       /**
-       * The protocol called, or `undefined` when the framing names only the
+       * The protocol called, or `undefined` when the envelope names only the
        * call (JSON-RPC): the receiver looks it up among the protocols it
        * provides.
        */
@@ -370,21 +370,21 @@ export type Frame =
     }
   | {
       readonly kind: "reply";
-      /** Matched by `requestId` alone; there when the framing carries it. */
+      /** Matched by `requestId` alone; there when the envelope carries it. */
       readonly protocol: number | undefined;
       readonly requestId: bigint;
-      readonly envelope: Envelope;
+      readonly outcome: Outcome;
     };
 
 /**
  * How a {@link Connection} puts calls on the wire when either end may start
  * one: every frame says whether it's a request or a reply. A request names its
- * protocol by number ({@link Datagram2Framing}, `datagram@2`), or only by its
- * call's name ({@link JsonRpcConnectionFraming}).
+ * protocol by number ({@link Call2Envelope}, `comline.call@2`), or only by its
+ * call's name ({@link JsonRpcConnectionEnvelope}).
  */
-export interface ConnectionFraming {
+export interface ConnectionEnvelope {
   readonly name: string;
-  /** A `oneWay` call gets no reply; a framing that can say so on the wire does. */
+  /** A `oneWay` call gets no reply; a envelope that can say so on the wire does. */
   encodeRequest(
     protocol: number,
     call: Call,
@@ -392,30 +392,30 @@ export interface ConnectionFraming {
     params: Uint8Array,
     oneWay?: boolean,
   ): Uint8Array;
-  encodeReply(protocol: number, requestId: bigint, reply: Envelope): Uint8Array;
+  encodeReply(protocol: number, requestId: bigint, reply: Outcome): Uint8Array;
   decode(frame: Uint8Array): Frame | undefined;
   /**
-   * Whether `frame`, which {@link ConnectionFraming.decode} refused, is the peer
+   * Whether `frame`, which {@link ConnectionEnvelope.decode} refused, is the peer
    * saying it couldn't read a request, without saying which.
    */
   isPeerRefusal?(frame: Uint8Array): boolean;
 }
 
-/** A decoded response frame: the correlation id and its {@link Envelope}. */
+/** A decoded response frame: the correlation id and its {@link Outcome}. */
 export interface DecodedResponse {
   readonly requestId: bigint;
-  readonly envelope: Envelope;
+  readonly outcome: Outcome;
 }
 
 /**
  * How a call becomes bytes and back — the axis orthogonal to {@link Codec}
- * (which serializes the *parts*). {@link DatagramFraming} is the default;
- * {@link JsonRpcFraming} is the name-oriented alternative. `params` / `payload`
- * / `body` arrive already {@link Codec}-encoded; the framing only positions
+ * (which serializes the *parts*). {@link Call1Envelope} is the default;
+ * {@link JsonRpcEnvelope} is the name-oriented alternative. `params` / `payload`
+ * / `body` arrive already {@link Codec}-encoded; the envelope only positions
  * them. Both ends of a connection must agree — the {@link Handshake} carries
  * `name`, hashed.
  */
-export interface Framing {
+export interface Envelope {
   readonly name: string;
   encodeRequest(call: Call, requestId: bigint, params: Uint8Array): Uint8Array;
   decodeRequest(frame: Uint8Array): DecodedRequest | undefined;
@@ -425,15 +425,15 @@ export interface Framing {
    * Frame a `fault` response — no ordinal, no body.
    *
    * Deliberately required, with no default. A default would have to pick some
-   * wire shape and every framing written afterwards would inherit it silently,
+   * wire shape and every envelope written afterwards would inherit it silently,
    * including ones whose wire already has a native way to say "internal
-   * error". Whatever it writes, {@link Framing.decodeResponse} must read back
-   * as a `fault` envelope.
+   * error". Whatever it writes, {@link Envelope.decodeResponse} must read back
+   * as a `fault` outcome.
    */
   encodeResponseFault(requestId: bigint): Uint8Array;
   decodeResponse(frame: Uint8Array): DecodedResponse | undefined;
   /**
-   * Whether `frame`, which {@link Framing.decodeResponse} refused, is the peer
+   * Whether `frame`, which {@link Envelope.decodeResponse} refused, is the peer
    * saying it couldn't read a request, without saying which.
    */
   isPeerRefusal?(frame: Uint8Array): boolean;

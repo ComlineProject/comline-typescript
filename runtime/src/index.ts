@@ -4,7 +4,7 @@
 
 /**
  * `@comline/runtime` — the TypeScript runtime that Comline-generated RPC
- * bindings link against. The framing-agnostic contract, three framings, an
+ * bindings link against. The envelope-agnostic contract, three envelopes, an
  * in-memory transport, a `Client` / `Server`, and a `Connection` carrying
  * calls in both directions. The generator emitting a
  * `<Proto>Client` / dispatcher against this package, and a stream transport,
@@ -18,8 +18,8 @@ export {
   resolveKind,
   type Call,
   call,
-  type Envelope,
   type Outcome,
+  type OutcomeKind,
   Reply,
   type CallError,
   type Codec,
@@ -27,9 +27,9 @@ export {
   type RequestCall,
   type DecodedRequest,
   type DecodedResponse,
-  type Framing,
+  type Envelope,
   type Frame,
-  type ConnectionFraming,
+  type ConnectionEnvelope,
   type ConnectionId,
   type Peer,
   type CallOptions,
@@ -40,20 +40,20 @@ export {
 } from "./contract.js";
 
 export {
-  FRAMING_DATAGRAM,
-  FRAMING_DATAGRAM2,
-  FRAMING_DATAGRAM3,
-  FRAMING_JSONRPC,
+  ENVELOPE_CALL1,
+  ENVELOPE_CALL2,
+  ENVELOPE_CALL3,
+  ENVELOPE_JSONRPC,
   FORMAT_JSON,
   FORMAT_PACKED,
-  HANDSHAKE_COMLINE,
-  HANDSHAKE_COMLINE2,
+  HANDSHAKE_1,
+  HANDSHAKE_2,
   HANDSHAKE_NONE,
   nameHash,
   HandshakeFrame,
   type Facts,
   type Handshake,
-  ComlineHandshake,
+  Handshake1,
   NoHandshake,
 } from "./handshake.js";
 
@@ -71,18 +71,18 @@ export { type Shape } from "./json.js";
 export { PackedCodec, type Layout, jsonShape } from "./packed.js";
 
 export {
-  encodeEnvelopeOk,
-  encodeEnvelopeErr,
-  encodeEnvelopeFault,
-  decodeEnvelope,
-} from "./envelope.js";
+  encodeOutcomeOk,
+  encodeOutcomeErr,
+  encodeOutcomeFault,
+  decodeOutcome,
+} from "./outcome.js";
 
-export { DatagramFraming } from "./framing/datagram.js";
-export { Datagram2Framing } from "./framing/datagram2.js";
-export { Datagram3Framing } from "./framing/datagram3.js";
+export { Call1Envelope } from "./envelope/call1.js";
+export { Call2Envelope } from "./envelope/call2.js";
+export { Call3Envelope } from "./envelope/call3.js";
 export {
-  Comline2Handshake,
-  type Comline2Params,
+  Handshake2,
+  type Handshake2Params,
   Negotiated,
   type ProtocolState,
   type ProtocolEntry,
@@ -90,8 +90,8 @@ export {
   providedEntries,
   accepts,
   checkCall,
-} from "./comline2.js";
-export { JsonRpcConnectionFraming, JsonRpcFraming } from "./framing/jsonrpc.js";
+} from "./handshake2.js";
+export { JsonRpcConnectionEnvelope, JsonRpcEnvelope } from "./envelope/jsonrpc.js";
 
 export { type Transport, type InMemoryTransport, duplex } from "./transport.js";
 

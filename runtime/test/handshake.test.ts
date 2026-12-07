@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { FRAMING_DATAGRAM, HandshakeFrame, nameHash, RuntimeError } from "../src/index.js";
+import { ENVELOPE_CALL1, HandshakeFrame, nameHash, RuntimeError } from "../src/index.js";
 
 const sample = () =>
   new HandshakeFrame({
     irHash: 0xdeadbeef01020304n,
     wireFormat: "msgpack",
-    framing: FRAMING_DATAGRAM,
+    envelope: ENVELOPE_CALL1,
     capabilities: 0b101,
   });
 
@@ -22,7 +22,7 @@ test("nameHash matches the Rust FNV-1a reference vectors", () => {
   assert.equal(nameHash(""), 0xcbf29ce484222325n);
   assert.equal(nameHash("json@1"), 0x856c9f1fbdb08538n);
   assert.equal(nameHash("msgpack@1"), 0x624cc4c028d49620n);
-  assert.equal(nameHash(FRAMING_DATAGRAM), 0x44a445ba99a153d1n);
+  assert.equal(nameHash(ENVELOPE_CALL1), 0xc47b56f5f192dd65n);
   assert.equal(nameHash("jsonrpc@1"), 0x29ae898f4a6fee51n);
 });
 
@@ -34,7 +34,7 @@ test("the frame is 31 bytes and round-trips", () => {
   assert.ok(back);
   assert.equal(back.irHash, sample().irHash);
   assert.equal(back.wireFormat, sample().wireFormat);
-  assert.equal(back.framing, sample().framing);
+  assert.equal(back.envelope, sample().envelope);
   assert.equal(back.capabilities, 0b101);
 });
 
@@ -50,7 +50,7 @@ test("check agrees, ignores capability bits, and rejects real mismatches", () =>
   const capsDiffer = new HandshakeFrame({
     irHash: 0xdeadbeef01020304n,
     wireFormat: "msgpack",
-    framing: FRAMING_DATAGRAM,
+    envelope: ENVELOPE_CALL1,
     capabilities: 0,
   });
   assert.doesNotThrow(() => sample().check(capsDiffer), "capability bits may differ");
@@ -58,14 +58,14 @@ test("check agrees, ignores capability bits, and rejects real mismatches", () =>
   const fmtDiffer = new HandshakeFrame({
     irHash: 0xdeadbeef01020304n,
     wireFormat: "json",
-    framing: FRAMING_DATAGRAM,
+    envelope: ENVELOPE_CALL1,
   });
   assert.throws(() => sample().check(fmtDiffer), (e: unknown) => e instanceof RuntimeError && e.is("handshake"));
 
   const schemaDiffer = new HandshakeFrame({
     irHash: 0n,
     wireFormat: "msgpack",
-    framing: FRAMING_DATAGRAM,
+    envelope: ENVELOPE_CALL1,
   });
   assert.throws(() => sample().check(schemaDiffer), RuntimeError);
 });

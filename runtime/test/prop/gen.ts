@@ -18,7 +18,7 @@
  *   `undefined`, so it can't tell them apart either;
  * - **floats are finite** in every format, not only JSON: the corpus's value
  *   encoding is JSON, which writes NaN and infinity as `null`. Decoding
- *   mutated `packed@1` bytes still meets every bit pattern.
+ *   mutated `comline.packed@1` bytes still meets every bit pattern.
  */
 
 import fc from "fast-check";
@@ -525,7 +525,7 @@ function le(n: bigint, bytes: number): number[] {
 
 const WIDTH: Record<string, number> = { u8: 1, u16: 2, u32: 4, i8: 1, i16: 2, i32: 4, u64: 8, i64: 8, u128: 16, i128: 16 };
 
-/** `value` as `packed@1`, independently of the runtime, with `s`'s fault. */
+/** `value` as `comline.packed@1`, independently of the runtime, with `s`'s fault. */
 function packed(t: Type, value: Json, s: Saboteur, out: number[]): void {
   const [[kind, inner]] = Object.entries(value as { [k: string]: Json }) as [[string, Json]];
   if (typeof t === "string") {
@@ -713,12 +713,12 @@ function json(t: Type, value: Json, s: Saboteur, out: Text): void {
 export function sabotage(format: string, t: Type, value: Json, site: number, fault: number): Uint8Array | undefined {
   // A first walk counts the places; the second breaks one of them.
   const counter: Saboteur = { site: -1, fault };
-  if (format === "packed@1") packed(t, value, counter, []);
+  if (format === "comline.packed@1") packed(t, value, counter, []);
   else json(t, value, counter, []);
   const places = -1 - counter.site;
   if (places === 0) return undefined;
   const s: Saboteur = { site: site % places, fault };
-  if (format === "packed@1") {
+  if (format === "comline.packed@1") {
     const out: number[] = [];
     packed(t, value, s, out);
     return Uint8Array.from(out);

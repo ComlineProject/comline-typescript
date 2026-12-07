@@ -5,7 +5,7 @@
 /**
  * Wire formats. {@link JsonCodec} pairs with the Rust runtime's `format::Json`
  * (`name === "json@1"`), and `PackedCodec` (`./packed.ts`) with
- * `format::Packed` (`"packed@1"`); a MessagePack codec matching
+ * `format::Packed` (`"comline.packed@1"`); a MessagePack codec matching
  * `format::MsgPack` is a later addition.
  */
 

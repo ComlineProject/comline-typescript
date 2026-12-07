@@ -68,10 +68,10 @@ pub const SUPPORT: SupportTable = &[
     (Feature::NestedNamespaces, Support::supported()),
     (Feature::LibMode, Support::supported()),
     (Feature::ExternalStd, Support::supported()),
-    (Feature::FramingJsonRpc, Support::supported()),
+    (Feature::EnvelopeJsonRpc, Support::supported()),
     (Feature::HandshakeNone, Support::supported()),
-    (Feature::FramingDatagram3, Support::supported()),
-    (Feature::HandshakeComline2, Support::supported()),
+    (Feature::EnvelopeCall3, Support::supported()),
+    (Feature::Handshake2, Support::supported()),
     (Feature::Connections, Support::supported()),
     // Conformance's word for "the same output without it" - here because
     // the output is async already.

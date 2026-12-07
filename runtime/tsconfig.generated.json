@@ -7,7 +7,7 @@
     "exactOptionalPropertyTypes": true,
     "paths": {
       "@comline/runtime": ["./dist/src/index.d.ts"],
-      "acme-encodings": ["./test/generated/acme-encodings.ts"]
+      "acme-wire": ["./test/generated/acme-wire.ts"]
     }
   },
   "include": ["test/generated/**/*.ts"]

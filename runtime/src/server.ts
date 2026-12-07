@@ -2,22 +2,22 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import type { Codec, Dispatch, Framing } from "./contract.js";
+import type { Codec, Dispatch, Envelope } from "./contract.js";
 import { Reply, RuntimeError, resolveKind } from "./contract.js";
-import { ComlineHandshake, type Handshake } from "./handshake.js";
+import { Handshake1, type Handshake } from "./handshake.js";
 import type { Transport } from "./transport.js";
-import { DatagramFraming } from "./framing/datagram.js";
+import { Call1Envelope } from "./envelope/call1.js";
 
 /**
  * The provider side. Reads a request frame, dispatches it, writes the response
- * frame — until the transport closes. Generic over the {@link Framing};
- * defaults to {@link DatagramFraming}.
+ * frame — until the transport closes. Generic over the {@link Envelope};
+ * defaults to {@link Call1Envelope}.
  */
 export class Server {
   constructor(
     private readonly dispatch: Dispatch,
     private readonly codec: Codec,
-    private readonly framing: Framing = new DatagramFraming(),
+    private readonly envelope: Envelope = new Call1Envelope(),
   ) {}
 
   /** Handle one call. `true` — served; `false` — the transport closed. */
@@ -29,8 +29,8 @@ export class Server {
       return false;
     }
 
-    const req = this.framing.decodeRequest(frame);
-    if (!req) throw RuntimeError.framing();
+    const req = this.envelope.decodeRequest(frame);
+    if (!req) throw RuntimeError.envelope();
 
     // An address this side doesn't have, or a dispatcher that threw, is a
     // failure of *this call* — not of the connection. Answering with a fault
@@ -60,15 +60,15 @@ export class Server {
       case "none":
         return true; // one-way call: nothing to reply
       case "ok":
-        await transport.send(this.framing.encodeResponseOk(req.requestId, reply.body));
+        await transport.send(this.envelope.encodeResponseOk(req.requestId, reply.body));
         return true;
       case "err":
         await transport.send(
-          this.framing.encodeResponseErr(req.requestId, reply.outcome.id, reply.body),
+          this.envelope.encodeResponseErr(req.requestId, reply.outcome.id, reply.body),
         );
         return true;
       case "fault":
-        await transport.send(this.framing.encodeResponseFault(req.requestId));
+        await transport.send(this.envelope.encodeResponseFault(req.requestId));
         return true;
     }
   }
@@ -85,18 +85,18 @@ export class Server {
   }
 
   /**
-   * Run `handshake`'s provider side (`comline@1` unless given) against the
+   * Run `handshake`'s provider side (`comline.handshake@1` unless given) against the
    * connecting peer, then serve calls until the transport closes.
    */
   async serve(
     transport: Transport,
     irHash: bigint,
-    handshake: Handshake = new ComlineHandshake(),
+    handshake: Handshake = new Handshake1(),
   ): Promise<void> {
     await handshake.respond(transport, {
       irHash,
       wireFormat: this.codec.name,
-      framing: this.framing.name,
+      envelope: this.envelope.name,
     });
     await this.serveUnverified(transport);
   }

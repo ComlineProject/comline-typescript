@@ -1,5 +1,5 @@
 // What the generated code puts on the wire - the schema digests, the package's
-// connection digest, this end's `comline@2` Hello, the protocols' wire numbers
+// connection digest, this end's `comline.handshake@2` Hello, the protocols' wire numbers
 // and the calls' numbers and names - recorded in `wire-invariance.json` from
 // the generator's output, and compared against the blessed fixtures in
 // `generated/`. Changing how generated code is *laid out* (where a constant is
@@ -7,7 +7,7 @@
 // move any of it: a changed value means a changed wire.
 //
 // Read from the fixtures' source text rather than by importing them, which a
-// fixture naming a third-party package (`acme-encodings`) can't be.
+// fixture naming a third-party package (`acme-wire`) can't be.
 //
 // A change that moves the wire on purpose re-records it:
 // `WIRE_INVARIANCE_BLESS=1 npm test`.

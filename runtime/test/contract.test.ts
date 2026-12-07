@@ -7,7 +7,7 @@ import {
   RuntimeError,
   call,
   resolveKind,
-  type Envelope,
+  type Outcome,
 } from "../src/index.js";
 
 const CALLS = ["send", "history", "poke"] as const;
@@ -57,9 +57,9 @@ test("JsonCodec round-trips a value and is named \"json@1\"", () => {
   assert.equal(codec.decode<number>(codec.encode(10n)), 10);
 });
 
-test("an Envelope is a discriminated ok / err", () => {
-  const ok: Envelope = { ok: Uint8Array.of(1) };
-  const err: Envelope = { err: { id: 2, body: Uint8Array.of(3) } };
+test("an Outcome is a discriminated ok / err", () => {
+  const ok: Outcome = { ok: Uint8Array.of(1) };
+  const err: Outcome = { err: { id: 2, body: Uint8Array.of(3) } };
   assert.ok("ok" in ok);
   assert.ok("err" in err && err.err.id === 2);
 });

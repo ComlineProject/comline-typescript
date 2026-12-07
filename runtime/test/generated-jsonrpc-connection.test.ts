@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Connection, JsonCodec, JsonRpcConnectionFraming, duplex, type Peer } from "../src/index.js";
+import { Connection, JsonCodec, JsonRpcConnectionEnvelope, duplex, type Peer } from "../src/index.js";
 import {
   type Chat,
   type Events,
@@ -51,8 +51,8 @@ test("over JSON-RPC, a generated handler calls back, and the accepting side call
   const [dialler, acceptor] = duplex();
   const codec = new JsonCodec();
   const [client, server] = await Promise.all([
-    Connection.connect(dialler, codec, CONNECTION_IR_HASH, new JsonRpcConnectionFraming()),
-    Connection.accept(acceptor, codec, CONNECTION_IR_HASH, new JsonRpcConnectionFraming()),
+    Connection.connect(dialler, codec, CONNECTION_IR_HASH, new JsonRpcConnectionEnvelope()),
+    Connection.accept(acceptor, codec, CONNECTION_IR_HASH, new JsonRpcConnectionEnvelope()),
   ]);
   new ChatDispatcher(chat).provideOn(server);
   const seen: string[] = [];

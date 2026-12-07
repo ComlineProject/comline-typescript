@@ -64,7 +64,7 @@ test("a long string's length takes two varint bytes", () => {
   assert.equal(codec.decode(bytes, "string"), long);
 });
 
-test("without a layout, packed@1 can't encode or decode", () => {
+test("without a layout, comline.packed@1 can't encode or decode", () => {
   assert.throws(() => codec.encode(1), TypeError);
   assert.throws(() => codec.decode(new Uint8Array([1])), TypeError);
 });

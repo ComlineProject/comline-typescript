@@ -6,11 +6,11 @@ import {
     Server,
     RuntimeError,
     resolveKind,
-    DatagramFraming,
+    Call1Envelope,
     PackedCodec,
     type Codec,
     type Dispatch,
-    type Framing,
+    type Envelope,
     type Kind,
     type Layout,
     type Reply,
@@ -106,8 +106,8 @@ export class MailClient {
         this.client = client;
     }
 
-    static async connect(transport: Transport, codec: Codec = Format, framing: Framing = new DatagramFraming()): Promise<MailClient> {
-        return new MailClient(await Client.connect(transport, codec, IR_HASH, framing));
+    static async connect(transport: Transport, codec: Codec = Format, envelope: Envelope = new Call1Envelope()): Promise<MailClient> {
+        return new MailClient(await Client.connect(transport, codec, IR_HASH, envelope));
     }
 
     async send_message(params: MailSendMessageParams): Promise<string> {
@@ -130,7 +130,7 @@ export class MailClient {
     }
 }
 
-export function serveMail(impl: Mail, transport: Transport, codec: Codec = Format, framing: Framing = new DatagramFraming()): Promise<void> {
-    return new Server(new MailDispatcher(impl), codec, framing).serve(transport, IR_HASH);
+export function serveMail(impl: Mail, transport: Transport, codec: Codec = Format, envelope: Envelope = new Call1Envelope()): Promise<void> {
+    return new Server(new MailDispatcher(impl), codec, envelope).serve(transport, IR_HASH);
 }
 

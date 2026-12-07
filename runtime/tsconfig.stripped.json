@@ -5,7 +5,7 @@
     "types": [],
     "paths": {
       "@comline/runtime": ["./dist/src/index.d.ts"],
-      "acme-encodings": ["./dist/stripped/test/generated/acme-encodings.d.ts"]
+      "acme-wire": ["./dist/stripped/test/generated/acme-wire.d.ts"]
     }
   },
   "exclude": [],

@@ -1,6 +1,6 @@
 // Exercises the package-level output: `Services`, `serve` and `connect` from
 // `generated/services/connection.ts`, with every protocol on one connection
-// over `packed@1`. Written by `comline-codegen-typescript`'s
+// over `comline.packed@1`. Written by `comline-codegen-typescript`'s
 // `generated_services_match_the_runtime_test_fixture` test.
 
 import assert from "node:assert/strict";
@@ -38,8 +38,8 @@ const inventory: Inventory = {
   },
 };
 
-test("one connection carries every protocol, over packed@1", async () => {
-  assert.equal(Format.name, "packed@1");
+test("one connection carries every protocol, over comline.packed@1", async () => {
+  assert.equal(Format.name, "comline.packed@1");
   const [dialler, acceptor] = duplex();
   const seen: number[] = [];
   const events: Events = {

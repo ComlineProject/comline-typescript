@@ -5,18 +5,18 @@ the counterpart of the Rust `comline-runtime` crate.
 
 ## Status
 
-The contract, three framings, an in-memory transport, a `Client` / `Server`,
+The contract, three envelopes, an in-memory transport, a `Client` / `Server`,
 and a `Connection` carrying calls in both directions. The generator
 (`codegen/`) emits a `<Proto>Client`, a dispatcher and a `serve<Proto>` helper
 against this package. Decoding is strict: it refuses what the Rust runtime
 refuses, and the differential properties in `test/prop/` check that on random
 inputs. The wire contract is proven against the shared byte-exact vectors,
 and `comline conformance` drives this runtime over the stdio ops server
-([Wire conformance](#wire-conformance)). The built-in framings and the
-`comline@1` handshake run on the wasm Comline core ([The core](#the-core)),
+([Wire conformance](#wire-conformance)). The built-in envelopes and the
+`comline.handshake@1` handshake run on the wasm Comline core ([The core](#the-core)),
 with the TypeScript as a fallback.
 
-Not yet: a stream transport and its framing ([#80](https://github.com/ComlineProject/comline-typescript/issues/80)),
+Not yet: a stream transport and its envelope ([#80](https://github.com/ComlineProject/comline-typescript/issues/80)),
 a MessagePack codec, JSON decoding that checks enum variants and integer ranges
 ([#57](https://github.com/ComlineProject/comline-typescript/issues/57)), and
 checks on the maxima of bounded types (`char[max N]`; the generator ignores
@@ -24,19 +24,19 @@ them for now).
 
 | Piece | State |
 |---|---|
-| `RuntimeError`, `Kind` / `resolveKind`, `Call`, `Envelope`, `Outcome`, `Reply`, `CallError`, `Dispatch` | ✅ |
+| `RuntimeError`, `Kind` / `resolveKind`, `Call`, `Outcome`, `OutcomeKind`, `Reply`, `CallError`, `Dispatch` | ✅ |
 | `Codec` interface + `JsonCodec` (`name === "json@1"`) | ✅ |
-| `PackedCodec` (`name === "packed@1"`), driven by a `Layout` per type, byte-compatible with `comline-runtime`'s `format::Packed` | ✅ |
-| `Handshake` interface; `comline@1` (`ComlineHandshake`, the 31-byte `HandshakeFrame`, FNV-1a `nameHash`) byte-compatible with `comline-runtime`, and `none` (`NoHandshake`) | ✅ |
-| `Framing` + `DatagramFraming` + `JsonRpcFraming` — wire-compatible with `comline-runtime` | ✅ |
+| `PackedCodec` (`name === "comline.packed@1"`), driven by a `Layout` per type, byte-compatible with `comline-runtime`'s `format::Packed` | ✅ |
+| `Handshake` interface; `comline.handshake@1` (`Handshake1`, the 31-byte `HandshakeFrame`, FNV-1a `nameHash`) byte-compatible with `comline-runtime`, and `none` (`NoHandshake`) | ✅ |
+| `Envelope` + `Call1Envelope` + `JsonRpcEnvelope` — wire-compatible with `comline-runtime` | ✅ |
 | `Transport` interface + `duplex()` in-memory pair | ✅ |
 | `Client` (`connect` / `unverified` / `call` / `notify`) and `Server` (`serve` / `serveUnverified`) | ✅ |
-| `Connection` (`connect` / `accept` / `unverified`, `provide`, `call` / `notify`, `closed`): calls in both directions, several protocols, a `Peer` handle for handlers (`Dispatch.dispatchWith`), `Extensions`; `ConnectionFraming` + `Datagram2Framing` (`datagram@2`) and `JsonRpcConnectionFraming` (JSON-RPC, a one-way call as a notification), wire-compatible with `comline-runtime` | ✅ |
+| `Connection` (`connect` / `accept` / `unverified`, `provide`, `call` / `notify`, `closed`): calls in both directions, several protocols, a `Peer` handle for handlers (`Dispatch.dispatchWith`), `Extensions`; `ConnectionEnvelope` + `Call2Envelope` (`comline.call@2`) and `JsonRpcConnectionEnvelope` (JSON-RPC, a one-way call as a notification), wire-compatible with `comline-runtime` | ✅ |
 | Strict decoding, checked differentially against the Rust runtime | ✅ (JSON enum variants and integer ranges: partial) |
-| Bounds (core#98): `char`, `char[max N]` / `char[N]`, `T[max N]` and `@max_depth` in `Layout`, checked on every encode and decode (`RuntimeError` `boundExceeded`, with its `measure`), refused before allocating where `packed@1` allows; proven by the spec 0.3 vectors | ✅ |
-| The wasm core under `ComlineHandshake` and the built-in framings | ✅ |
-| `datagram@3` (`Datagram3Framing`): calls addressed by wire numbers, on the core or in TypeScript; proven by the `framing-datagram3` vectors | ✅ |
-| `comline@2` (`Comline2Handshake`, on the core): `Negotiated` and `checkCall` (a call the peer lacks fails locally as `RuntimeError` `unavailable`), refusals as `refused` with their reason and side | ✅ (the `handshake-comline2` vectors are replayed by the core's own C and Node tests, not by this harness yet) |
+| Bounds (core#98): `char`, `char[max N]` / `char[N]`, `T[max N]` and `@max_depth` in `Layout`, checked on every encode and decode (`RuntimeError` `boundExceeded`, with its `measure`), refused before allocating where `comline.packed@1` allows; proven by the spec 0.3 vectors | ✅ |
+| The wasm core under `Handshake1` and the built-in envelopes | ✅ |
+| `comline.call@3` (`Call3Envelope`): calls addressed by wire numbers, on the core or in TypeScript; proven by the `envelope-call3` vectors | ✅ |
+| `comline.handshake@2` (`Handshake2`, on the core): `Negotiated` and `checkCall` (a call the peer lacks fails locally as `RuntimeError` `unavailable`), refusals as `refused` with their reason and side | ✅ (the `handshake-handshake2` vectors are replayed by the core's own C and Node tests, not by this harness yet) |
 | A stream `Transport`; a MessagePack `Codec` | — |
 
 ## Writing a transport
@@ -67,12 +67,12 @@ and speak the same request and response bytes.
 - `test/conformance.test.ts` proves each claim against the vectors, and writes
   [`conformance-report.json`](conformance-report.json) with the cases proving
   it. The docs' language reference is rendered from the report.
-- The vectors and encoding profiles are vendored in `test/conformance/` at the
+- The vectors and profiles are vendored in `test/conformance/` at the
   specification commit in `SPEC_REV`. CI checks that the copy is unedited.
 - `test/conformance-server.ts` serves the conformance stdio ops protocol (the
   one `comline-reference` speaks), over the same ops, so `comline conformance`
-  can drive this runtime. Its `version` reply lists `json@1` and `packed@1`,
-  and the three official framings. CI runs it on every encoding that is fully
+  can drive this runtime. Its `version` reply lists `json@1` and `comline.packed@1`,
+  and the three official envelopes. CI runs it on every wire entry that is fully
   implemented.
 
 ```sh
@@ -81,10 +81,10 @@ CONFORMANCE_BLESS=1 npm test          # rewrite conformance-report.json
 
 npm run build
 comline conformance --impl "node dist/test/conformance-server.js" \
-  --corpus test/conformance --encoding packed@1   # repeat --encoding per encoding
+  --corpus test/conformance --wire comline.packed@1   # repeat --wire per wire entry
 ```
 
-Without `--encoding` it runs every encoding in the corpus, and fails on
+Without `--wire` it runs every wire entry in the corpus, and fails on
 `msgpack@1` (not implemented) and on `json@1`'s known failures (see
 `conformance-support.json`).
 
@@ -96,15 +96,15 @@ and its JS glue (`comline.mjs`, `comline.d.mts`), vendored at the commit in
 `core/CORE_REV` (built with that commit's own `Cargo.lock`), and `SHA256SUMS`.
 `src/core/load.ts` loads it, once per realm, and `src/core/core.ts` binds it
 (statuses to `RuntimeError`s; a poisoned instance is dropped, so the next
-load makes a fresh one). `ComlineHandshake` runs the `comline@1` exchange on
+load makes a fresh one). `Handshake1` runs the `comline.handshake@1` exchange on
 it, or on the TypeScript where the core can't load. `nameHash` and
 `HandshakeFrame` stay TypeScript: they're synchronous, and the core loads
 asynchronously.
 
-`Connection` takes the same path. The built-in framings (`datagram@2` and
-JSON-RPC, `JsonRpcConnectionFraming`) run their framing and connection state
+`Connection` takes the same path. The built-in envelopes (`comline.call@2` and
+JSON-RPC, `JsonRpcConnectionEnvelope`) run their envelope and connection state
 on the core once it has loaded. The TypeScript is the fallback, both when the
-core can't load and for custom framings. Behaviour is the same either way.
+core can't load and for custom envelopes. Behaviour is the same either way.
 
 The build is reproducible (the runtime's pinned toolchain, `--locked`, paths
 remapped, a fixed `SOURCE_DATE_EPOCH`), so CI rebuilds it from source and
@@ -135,8 +135,8 @@ any failure.
   targeted fault (overlong varints, tags of 2, counts past the end, unknown
   variants, invalid UTF-8, out-of-range integers, missing fields...), both
   runtimes accept, as the same value, or both refuse.
-- **Frames** (`frames.test.ts`): name hashes, handshakes, envelopes, and
-  requests and responses in every framing encode alike, and decode their
+- **Frames** (`frames.test.ts`): name hashes, handshakes, outcomes, and
+  requests and responses in every envelope encode alike, and decode their
   mutations alike. A JSON-RPC frame is also changed as JSON: a member made
   twice, an `id` or error `code` respelled (`1.0`, `1e0`, `-0`), the method
   name written with escapes (`\/`, `\uXXXX`, surrogate pairs), whitespace
@@ -149,7 +149,7 @@ any failure.
   `connection::State`, and every event's step is the same: the frame a call
   writes and its request id, what a received frame means (the peer's
   request, the reply to a waiting call, a stale reply, a malformed frame),
-  and the frame a reply writes. Under `datagram@2` and `jsonrpc@1`, against
+  and the frame a reply writes. Under `comline.call@2` and `jsonrpc@1`, against
   the ordered (nested) and unordered State. The sequences nest calls, answer
   them in and out of order, answer abandoned and one-way calls and ids never
   handed out, and answer the peer's requests in any order.
@@ -200,7 +200,7 @@ out-of-range integer, and nothing else wrong. When an issue is fixed, delete
 its entry; if the class comes back, it fails again. A listed class with no
 predicate fails the suite.
 
-Both runtimes take bytes after a `fault` envelope's tag and after the
+Both runtimes take bytes after a `fault` outcome's tag and after the
 handshake's 31 bytes (runtime#33). They agree, so it isn't a divergence.
 
 TypeScript's `Connection` has no sans-IO state; it owns its read loop. The
@@ -225,16 +225,16 @@ sides' states differ.
 
 ```
 src/
-  contract.ts        RuntimeError, Kind, Call, Envelope, Reply, CallError, Codec, Dispatch, Framing
-  handshake.ts       Handshake, ComlineHandshake, NoHandshake, HandshakeFrame, nameHash, the names
+  contract.ts        RuntimeError, Kind, Call, Outcome, Reply, CallError, Codec, Dispatch, Envelope
+  handshake.ts       Handshake, Handshake1, NoHandshake, HandshakeFrame, nameHash, the names
   codec.ts           JsonCodec
   packed.ts          PackedCodec, Layout, checkBounds
   bounds.ts          bounds (core#98): character counting, the checks, depth
   json.ts            exact JSON: digits kept, bigint written and read in full (Shape)
-  envelope.ts        the datagram tag-byte Envelope form
-  framing/
-    datagram.ts      DatagramFraming
-    jsonrpc.ts        JsonRpcFraming
+  outcome.ts         the `comline.call` tag-byte Outcome form
+  envelope/
+    call1.ts         Call1Envelope
+    jsonrpc.ts        JsonRpcEnvelope
   transport.ts       Transport, duplex()
   client.ts          Client
   server.ts          Server

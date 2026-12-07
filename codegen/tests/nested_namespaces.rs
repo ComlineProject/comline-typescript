@@ -34,17 +34,17 @@ fn request(fx: &Fixture) -> GenerateRequest {
             language: "typescript".into(),
             version: comline_codegen_typescript::LANG_VERSION.into(),
         },
-        wire_format: "packed@1".into(),
+        wire_format: "comline.packed@1".into(),
         external_std: false,
         validate_on_decode: ValidateOnDecode::Off,
         async_api: false,
-        encodings: comline_codegen::encodings::official_for("typescript"),
+        wire: comline_codegen::wire::official_for("typescript"),
         facts: None,
         dependencies,
         provenance: Default::default(),
     };
     if facts::needed_in(&req) {
-        req.facts = Some(comline_conformance::facts_for(&own, "packed@1"));
+        req.facts = Some(comline_conformance::facts_for(&own, "comline.packed@1"));
     }
     req
 }
@@ -121,12 +121,12 @@ fn the_display_path_changes_no_number_or_hash() {
 #[test]
 fn a_dependencys_jsonrpc_method_name_does_not_refuse_generation() {
     let mut fixture = dependency_and_own_protocols();
-    let jsonrpc = || FrozenUnit::Property { name: "framing".to_string(), value: ConfigValue::Str("jsonrpc".to_string()) };
+    let jsonrpc = || FrozenUnit::Property { name: "envelope".to_string(), value: ConfigValue::Str("jsonrpc".to_string()) };
     for (_, units) in &mut fixture.schemas {
         for unit in units {
             if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = unit {
                 for p in parameters.iter_mut() {
-                    if matches!(p, FrozenUnit::Property { name, .. } if name == "framing") {
+                    if matches!(p, FrozenUnit::Property { name, .. } if name == "envelope") {
                         *p = jsonrpc();
                     }
                 }
@@ -149,7 +149,7 @@ fn a_dependencys_jsonrpc_method_name_does_not_refuse_generation() {
 
     // `localdeps`' `Foo` and the package's `Chat` both have `greet`, which the
     // check unaware of dependencies refuses.
-    assert!(connections::check(&req.schemas, &req.encodings).is_err());
+    assert!(connections::check(&req.schemas, &req.wire).is_err());
     assert!(connections::check_in(&req).is_ok());
 
     let files = generated(&req, "clash");

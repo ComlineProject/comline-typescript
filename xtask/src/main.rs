@@ -68,14 +68,14 @@ fn main() -> eyre::Result<()> {
             language: "typescript".into(),
             version: comline_codegen_typescript::LANG_VERSION.to_string(),
         },
-        wire_format: "packed@1".into(),
+        wire_format: "comline.packed@1".into(),
         // `@comline/std` *is* std, generated as an ordinary standalone
         // package - `external_std` only matters to a consumer referencing
         // std, not to std's own generation.
         external_std: false,
         validate_on_decode: Default::default(),
         async_api: false,
-        encodings: comline_codegen::encodings::official_for("typescript"),
+        wire: comline_codegen::wire::official_for("typescript"),
         facts: None,
         dependencies: vec![],
         provenance: Default::default(),

@@ -79,8 +79,8 @@ export interface Divergence {
   /** Which property found it: `encode`, `decode`, a frame op, or `session`. */
   property: string;
   format?: string;
-  /** For a frame: its framing, and the op's input. */
-  framing?: string;
+  /** For a frame: its envelope, and the op's input. */
+  envelope?: string;
   input?: Json;
   type?: Type;
   value?: Json;
@@ -274,7 +274,7 @@ function skipsInnermost(s: SessionDivergence): boolean {
   const ours = s.ts[s.at] as { event?: { reply?: { request_id?: Json } } } | undefined;
   const id = ours?.event?.reply?.request_id;
   if (!s.ordered || typeof event?.receive !== "string" || typeof id !== "string") return false;
-  if (stringify(s.reference[s.at]) !== stringify({ error: "framing" }) || s.referenceRead !== id) return false;
+  if (stringify(s.reference[s.at]) !== stringify({ error: "envelope" }) || s.referenceRead !== id) return false;
   const waiting: string[] = [];
   for (let i = 0; i < s.at; i++) {
     const e = s.events[i] as { [key: string]: { [key: string]: Json } | string };
@@ -296,7 +296,7 @@ function explain(d: Divergence): string[] | undefined {
     return d.session && skipsInnermost(d.session) ? ["connection-replies-in-any-order"] : undefined;
   }
   // No JSON-RPC frame is known to be read differently (comline-typescript#75 is fixed).
-  if (d.framing === "jsonrpc@1") return undefined;
+  if (d.envelope === "jsonrpc@1") return undefined;
   if (d.format !== "json@1" || !d.type) return undefined;
   // TypeScript accepted JSON the reference refuses: explained only by what
   // is wrong with the value as a value of the type.

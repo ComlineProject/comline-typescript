@@ -32,7 +32,7 @@ export interface Gateway {
 export const GATEWAY_CALLS = ["ping"] as const;
 
 /**
- * **Unverified:** gives up schema agreement and encoding agreement.
+ * **Unverified:** gives up schema agreement and wire agreement.
  * Reason given: the gateway predates Comline
  *
  * @internal
@@ -73,14 +73,14 @@ export class GatewayDispatcher implements Dispatch {
         }
     }
 
-    /** Provide this protocol on `conn`: the peer's calls to it come here. Open `conn` with `Connection.accept(transport, Format, CONNECTION_IR_HASH, framing, new NoHandshake())` (`Format` and `CONNECTION_IR_HASH` are in `./wire.js`), or let the package's `serve` / `connect` do it. */
+    /** Provide this protocol on `conn`: the peer's calls to it come here. Open `conn` with `Connection.accept(transport, Format, CONNECTION_IR_HASH, envelope, new NoHandshake())` (`Format` and `CONNECTION_IR_HASH` are in `./wire.js`), or let the package's `serve` / `connect` do it. */
     provideOn(conn: Connection): void {
         conn.provide(GatewayDispatcher.PROTOCOL, this);
     }
 }
 
 /**
- * **Unverified:** gives up schema agreement and encoding agreement.
+ * **Unverified:** gives up schema agreement and wire agreement.
  * Reason given: the gateway predates Comline
  */
 /** Calls protocol `Gateway` on the other end of a connection: the peer a `Connection` reaches, or the one a handler was given. */
