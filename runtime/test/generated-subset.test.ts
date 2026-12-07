@@ -11,7 +11,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Connection, Datagram3Framing, duplex, RuntimeError, type Peer } from "../src/index.js";
+import { Connection, Call3Envelope, duplex, RuntimeError, type Peer } from "../src/index.js";
 import {
   CONNECTION_IR_HASH,
   Format,
@@ -35,7 +35,7 @@ const admin: Admin = {
   async kick(): Promise<void> {},
 };
 
-const framing = () => new Datagram3Framing();
+const envelope = () => new Call3Envelope();
 
 /** The protocols the handshake of `conn` accepted, by wire number. */
 const accepted = (conn: Peer, numbers: number[]): number[] => {
@@ -92,7 +92,7 @@ test("dialling with nothing provided takes no services", async () => {
 test("provide refuses a protocol the Hello didn't list", async () => {
   // An end whose Hello lists `Chat` alone, as a hand-written one might.
   const [dialler, acceptor] = duplex();
-  const served = Connection.accept(acceptor, Format, CONNECTION_IR_HASH, framing(), handshake([SERVICES_HELLO.chat], []));
+  const served = Connection.accept(acceptor, Format, CONNECTION_IR_HASH, envelope(), handshake([SERVICES_HELLO.chat], []));
   const dialled = connect(dialler);
   const server = await served;
   await dialled;
@@ -115,7 +115,7 @@ test("a protocol the peer refused is skipped, and calling it fails locally", asy
   // An older client: its Hello leaves `Admin` out, so the server's `Admin` is refused.
   const [dialler, acceptor] = duplex();
   const agreed = handshake([], [SERVICES_HELLO.chat]);
-  const dialled = Connection.connect(dialler, Format, CONNECTION_IR_HASH, framing(), agreed);
+  const dialled = Connection.connect(dialler, Format, CONNECTION_IR_HASH, envelope(), agreed);
   const served = accept(acceptor, { chat, admin });
   const [client, server] = await Promise.all([dialled, served]);
   client.extensions.set(agreed.negotiated!);
@@ -143,7 +143,7 @@ test("a connection with no Hello provides anything", async () => {
   const dialled = Connection.connect(dialler, Format, CONNECTION_IR_HASH);
   const server = await served;
   await dialled;
-  // `comline@1` carries no Hello: there's nothing to check against.
+  // `comline.handshake@1` carries no Hello: there's nothing to check against.
   assert.doesNotThrow(() => provideServices(server, { chat, admin }));
   dialler.close();
 });

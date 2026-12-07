@@ -15,11 +15,11 @@ fn code_req(schemas: &[(String, Vec<FrozenUnit>)]) -> GenerateRequest {
             version: "0.1.0".into(),
         },
         target: TargetLanguage { language: "typescript".into(), version: comline_codegen_typescript::LANG_VERSION.into() },
-        wire_format: "packed@1".into(),
+        wire_format: "comline.packed@1".into(),
         external_std: false,
         validate_on_decode: Default::default(),
         async_api: false,
-        encodings: comline_codegen::encodings::official_for("typescript"),
+        wire: comline_codegen::wire::official_for("typescript"),
         facts: None,
         dependencies: vec![],
         provenance: Default::default(),
@@ -35,11 +35,11 @@ fn lib_req(schemas: &[(String, Vec<FrozenUnit>)]) -> GenerateRequest {
             version: "0.3.0".into(),
         },
         target: TargetLanguage { language: "typescript".into(), version: comline_codegen_typescript::LANG_VERSION.into() },
-        wire_format: "packed@1".into(),
+        wire_format: "comline.packed@1".into(),
         external_std: false,
         validate_on_decode: Default::default(),
         async_api: false,
-        encodings: comline_codegen::encodings::official_for("typescript"),
+        wire: comline_codegen::wire::official_for("typescript"),
         facts: None,
         dependencies: vec![],
         provenance: Default::default(),
@@ -330,11 +330,11 @@ fn chat_units() -> Vec<FrozenUnit> {
         FrozenUnit::Protocol(unit_items::Protocol {
             docstring: "Chat".into(),
             name: "Chat".into(),
-            // The lockstep `Client` / `Server`, which `datagram@1` keeps now
+            // The lockstep `Client` / `Server`, which `comline.call@1` keeps now
             // that a connection is the default.
             parameters: vec![FrozenUnit::Property {
-                name: "framing".into(),
-                value: ConfigValue::Str("datagram".into()),
+                name: "envelope".into(),
+                value: ConfigValue::Str("comline.call@1".into()),
             }],
             functions: vec![
                 function(
@@ -390,33 +390,33 @@ fn protocol_emits_the_rpc_shape() {
     assert!(out.contains("if (e instanceof RejectedError) { reply.err(RejectedError.ordinal, codec.encode(e.data, RejectedLayout)); return; }"));
     assert!(out.contains("await this.impl.note(p);")); // one-way: no reply
 
-    // client + serve helper, on `datagram@1` and the package's `Format`
+    // client + serve helper, on `comline.call@1` and the package's `Format`
     // unless told otherwise
     assert!(out.contains("export const Format: Codec = new PackedCodec();"));
     assert!(out.contains("export class ChatClient {"));
-    assert!(out.contains("codec: Codec = Format, framing: Framing = new DatagramFraming()"));
+    assert!(out.contains("codec: Codec = Format, envelope: Envelope = new Call1Envelope()"));
     assert!(out.contains("case RejectedError.ordinal:"));
     assert!(out.contains("await this.client.notify({ id: 3, name: \"note\" }, params, { layout: ChatNoteParamsLayout });"));
     assert!(out.contains(
-        "export function serveChat(impl: Chat, transport: Transport, codec: Codec = Format, framing: Framing = new DatagramFraming()): Promise<void> {"
+        "export function serveChat(impl: Chat, transport: Transport, codec: Codec = Format, envelope: Envelope = new Call1Envelope()): Promise<void> {"
     ));
 }
 
 #[test]
-fn framing_annotation_and_package_default_pick_jsonrpc() {
-    // @framing = "jsonrpc" on the protocol (core writes the package's
-    // `wire.framing` the same way)
+fn envelope_annotation_and_package_default_pick_jsonrpc() {
+    // @envelope = "jsonrpc" on the protocol (core writes the package's
+    // `wire.envelope` the same way)
     let mut units = chat_units();
     if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = &mut units[2] {
         parameters[0] = FrozenUnit::Property {
-            name: "framing".into(),
+            name: "envelope".into(),
             value: ConfigValue::Str("jsonrpc".into()),
         };
     }
     let out = one(units);
-    assert!(out.contains("    JsonRpcFraming,"));
-    assert!(out.contains("framing: Framing = new JsonRpcFraming()"));
-    assert!(!out.contains("new DatagramFraming()"));
+    assert!(out.contains("    JsonRpcEnvelope,"));
+    assert!(out.contains("envelope: Envelope = new JsonRpcEnvelope()"));
+    assert!(!out.contains("new Call1Envelope()"));
     // JSON-RPC carries JSON, whatever the package's format.
     assert!(out.contains("codec: Codec = new JsonCodec()"), "{out}");
     assert!(!out.contains("Format"), "{out}");
@@ -430,42 +430,42 @@ fn an_unknown_wire_format_is_an_error() {
     let error = generate_typescript(&req).unwrap_err();
     assert_eq!(
         error.to_string(),
-        "encoding `packed` has no typescript mapping in the request: map it in comline.toml, as \
-         `encodings = { \"packed\" = \"<type>\" }`"
+        "wire entry `packed` has no typescript mapping in the request: map it in comline.toml, as \
+         `wire = { \"packed\" = \"<type>\" }`"
     );
 }
 
-/// `chat_units` over `framing`, which nothing in this generator knows.
-fn acme_units(framing: &str) -> Vec<FrozenUnit> {
+/// `chat_units` over `envelope`, which nothing in this generator knows.
+fn acme_units(envelope: &str) -> Vec<FrozenUnit> {
     let mut units = chat_units();
     for unit in &mut units {
         if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = unit {
-            parameters.retain(|p| !matches!(p, FrozenUnit::Property { name, .. } if name == "framing"));
-            parameters.push(FrozenUnit::Property { name: "framing".into(), value: ConfigValue::Str(framing.into()) });
+            parameters.retain(|p| !matches!(p, FrozenUnit::Property { name, .. } if name == "envelope"));
+            parameters.push(FrozenUnit::Property { name: "envelope".into(), value: ConfigValue::Str(envelope.into()) });
         }
     }
     units
 }
 
 fn acme_req(mode: Mode) -> GenerateRequest {
-    let acme = |class: &str| comline_codegen::protocol::EncodingMapping {
+    let acme = |class: &str| comline_codegen::protocol::WireMapping {
         type_path: class.into(),
-        package: Some("acme-encodings".into()),
+        package: Some("acme-wire".into()),
         version: Some("^0.2.0".into()),
         ..Default::default()
     };
     let schemas = vec![("account".to_string(), acme_units("com.acme.lines@1"))];
     let mut req = GenerateRequest { mode, wire_format: "com.acme.cbor@1".into(), ..lib_req(&schemas) };
-    req.encodings.insert("com.acme.lines@1".into(), acme("LinesFraming"));
-    req.encodings.insert("com.acme.cbor@1".into(), acme("CborCodec"));
+    req.wire.insert("com.acme.lines@1".into(), acme("LinesEnvelope"));
+    req.wire.insert("com.acme.cbor@1".into(), acme("CborCodec"));
     req
 }
 
-/// A third party's framing, by what its mapping says its profile states.
-fn stating(grammar: Option<&str>, calls: &str) -> comline_codegen::protocol::EncodingMapping {
-    comline_codegen::protocol::EncodingMapping {
-        type_path: "LinesFraming".into(),
-        package: Some("acme-encodings".into()),
+/// A third party's envelope, by what its mapping says its profile states.
+fn stating(grammar: Option<&str>, calls: &str) -> comline_codegen::protocol::WireMapping {
+    comline_codegen::protocol::WireMapping {
+        type_path: "LinesEnvelope".into(),
+        package: Some("acme-wire".into()),
         version: Some("^0.2.0".into()),
         grammar: grammar.map(str::to_string),
         calls: Some(calls.to_string()),
@@ -473,12 +473,12 @@ fn stating(grammar: Option<&str>, calls: &str) -> comline_codegen::protocol::Enc
 }
 
 #[test]
-fn a_third_party_framing_writing_json_encodes_with_json() {
+fn a_third_party_envelope_writing_json_encodes_with_json() {
     let schemas = vec![("account".to_string(), acme_units("com.acme.lines@1"))];
     let source = |grammar| {
         let mut req = lib_req(&schemas);
         req.mode = Mode::Code;
-        req.encodings.insert("com.acme.lines@1".into(), stating(grammar, "by_index"));
+        req.wire.insert("com.acme.lines@1".into(), stating(grammar, "by_index"));
         generate_typescript(&req).unwrap().remove(0).contents
     };
     let writes_json = source(Some("json"));
@@ -490,14 +490,14 @@ fn a_third_party_framing_writing_json_encodes_with_json() {
 }
 
 #[test]
-fn a_third_party_framing_naming_its_calls_takes_method_names() {
+fn a_third_party_envelope_naming_its_calls_takes_method_names() {
     let mut units = acme_units("com.acme.lines@1");
     for unit in &mut units {
         if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = unit {
-            parameters.retain(|p| !matches!(p, FrozenUnit::Property { name, .. } if name == "framing" || name == "provider"));
+            parameters.retain(|p| !matches!(p, FrozenUnit::Property { name, .. } if name == "envelope" || name == "provider"));
             parameters.push(FrozenUnit::Property { name: "provider".into(), value: ConfigValue::Name("Client".into()) });
             parameters.push(FrozenUnit::Property {
-                name: "framing".into(),
+                name: "envelope".into(),
                 value: ConfigValue::Dict(vec![
                     ("name".into(), ConfigValue::Str("com.acme.lines@1".into())),
                     ("method_names".into(), ConfigValue::Name("qualified".into())),
@@ -508,31 +508,31 @@ fn a_third_party_framing_naming_its_calls_takes_method_names() {
     let schemas = vec![("account".to_string(), units)];
     let mut req = lib_req(&schemas);
     req.mode = Mode::Code;
-    req.encodings.insert("com.acme.lines@1".into(), stating(None, "by_name"));
+    req.wire.insert("com.acme.lines@1".into(), stating(None, "by_name"));
     let source = generate_typescript(&req).unwrap().remove(0).contents;
     assert!(source.contains(r#"name: "account."#), "{source}");
 }
 
 #[test]
-fn an_unmapped_framing_is_an_error_not_a_fallback() {
+fn an_unmapped_envelope_is_an_error_not_a_fallback() {
     let schemas = vec![("account".to_string(), acme_units("com.acme.lines@1"))];
     let error = generate_typescript(&code_req(&schemas)).unwrap_err().to_string();
-    assert!(error.starts_with("encoding `com.acme.lines@1` has no typescript mapping in the request"), "{error}");
+    assert!(error.starts_with("wire entry `com.acme.lines@1` has no typescript mapping in the request"), "{error}");
 }
 
-/// A third-party framing and codec, imported from the package their mapping
+/// A third-party envelope and codec, imported from the package their mapping
 /// names, kept in `runtime/test/generated/acme.ts` so the Node job
 /// type-checks it against a stub of that package
-/// (`runtime/test/generated/acme-encodings.ts`). Regenerate with
+/// (`runtime/test/generated/acme-wire.ts`). Regenerate with
 /// `TS_BLESS=1 cargo test -p comline-codegen-typescript`.
 #[test]
-fn a_third_party_framing_and_codec_are_imported_from_their_package() {
+fn a_third_party_envelope_and_codec_are_imported_from_their_package() {
     let mut files = generate_typescript(&acme_req(Mode::Code)).unwrap();
     let generated = files.remove(0).contents;
-    assert!(generated.contains("import { LinesFraming, CborCodec } from \"acme-encodings\";\n"), "{generated}");
-    assert!(generated.contains("framing: Framing = new LinesFraming()"), "{generated}");
+    assert!(generated.contains("import { LinesEnvelope, CborCodec } from \"acme-wire\";\n"), "{generated}");
+    assert!(generated.contains("envelope: Envelope = new LinesEnvelope()"), "{generated}");
     assert!(generated.contains("export const Format: Codec = new CborCodec();"), "{generated}");
-    assert!(!generated.contains("DatagramFraming"), "{generated}");
+    assert!(!generated.contains("Call1Envelope"), "{generated}");
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../runtime/test/generated/acme.ts");
     if std::env::var_os("TS_BLESS").is_some() {
         std::fs::write(path, &generated).unwrap();
@@ -546,14 +546,14 @@ fn a_third_party_framing_and_codec_are_imported_from_their_package() {
     );
 }
 
-/// `Clock`, lockstep (`datagram`), and `Link`, on a connection (the
+/// `Clock`, lockstep (`comline.call@1`), and `Link`, on a connection (the
 /// default), both running `handshake`.
 fn hello_units(handshake: &str) -> Vec<FrozenUnit> {
-    let protocol = |name: &str, framing: Option<&str>| {
+    let protocol = |name: &str, envelope: Option<&str>| {
         let mut parameters =
             vec![FrozenUnit::Property { name: "handshake".into(), value: ConfigValue::Str(handshake.into()) }];
-        if let Some(framing) = framing {
-            parameters.push(FrozenUnit::Property { name: "framing".into(), value: ConfigValue::Str(framing.into()) });
+        if let Some(envelope) = envelope {
+            parameters.push(FrozenUnit::Property { name: "envelope".into(), value: ConfigValue::Str(envelope.into()) });
         }
         FrozenUnit::Protocol(unit_items::Protocol {
             docstring: name.into(),
@@ -563,32 +563,32 @@ fn hello_units(handshake: &str) -> Vec<FrozenUnit> {
             span: (0, 0),
         })
     };
-    vec![protocol("Clock", Some("datagram")), protocol("Link", None)]
+    vec![protocol("Clock", Some("comline.call@1")), protocol("Link", None)]
 }
 
 #[test]
 fn an_unmapped_handshake_is_an_error_not_a_fallback() {
     let schemas = vec![("hello".to_string(), hello_units("com.acme.hello@1"))];
     let error = generate_typescript(&code_req(&schemas)).unwrap_err().to_string();
-    assert!(error.starts_with("encoding `com.acme.hello@1` has no typescript mapping in the request"), "{error}");
+    assert!(error.starts_with("wire entry `com.acme.hello@1` has no typescript mapping in the request"), "{error}");
 }
 
 /// A third-party handshake, imported from the package its mapping names and
 /// passed wherever generated code opens: the lockstep `Client` / `Server`,
 /// and the package's `accept` / `connect`. Kept in
 /// `runtime/test/generated/hello/` so the Node job type-checks it against
-/// the stub package (`runtime/test/generated/acme-encodings.ts`), whose
+/// the stub package (`runtime/test/generated/acme-wire.ts`), whose
 /// `HelloHandshake` implements the runtime's `Handshake`. Regenerate with
 /// `TS_BLESS=1 cargo test -p comline-codegen-typescript`.
 #[test]
 fn a_third_party_handshake_is_imported_and_run() {
     let schemas = vec![("hello".to_string(), hello_units("com.acme.hello@1"))];
     let mut req = code_req(&schemas);
-    req.encodings.insert(
+    req.wire.insert(
         "com.acme.hello@1".into(),
-        comline_codegen::protocol::EncodingMapping {
+        comline_codegen::protocol::WireMapping {
             type_path: "HelloHandshake".into(),
-            package: Some("acme-encodings".into()),
+            package: Some("acme-wire".into()),
             version: Some("^0.2.0".into()),
             ..Default::default()
         },
@@ -596,10 +596,10 @@ fn a_third_party_handshake_is_imported_and_run() {
     let files = generate_typescript(&req).unwrap();
     let file = |name: &str| files.iter().find(|f| f.path.to_str() == Some(name)).unwrap().contents.clone();
     let (hello, connection, wire) = (file("hello.ts"), file("connection.ts"), file("wire.ts"));
-    assert!(hello.contains("import { HelloHandshake } from \"acme-encodings\";\n"), "{hello}");
-    assert!(hello.contains("await Client.connect(transport, codec, IR_HASH, framing, new HelloHandshake())"), "{hello}");
+    assert!(hello.contains("import { HelloHandshake } from \"acme-wire\";\n"), "{hello}");
+    assert!(hello.contains("await Client.connect(transport, codec, IR_HASH, envelope, new HelloHandshake())"), "{hello}");
     assert!(hello.contains(".serve(transport, IR_HASH, new HelloHandshake());"), "{hello}");
-    assert!(connection.contains("import { HelloHandshake } from \"acme-encodings\";\n"), "{connection}");
+    assert!(connection.contains("import { HelloHandshake } from \"acme-wire\";\n"), "{connection}");
     assert!(
         connection.contains("await Connection.accept(transport, Format, CONNECTION_IR_HASH, undefined, new HelloHandshake())"),
         "{connection}"
@@ -624,7 +624,7 @@ fn a_third_party_handshake_is_imported_and_run() {
 fn lib_output_depends_on_a_mapped_package() {
     let files = generate_typescript(&acme_req(Mode::Lib)).unwrap();
     let manifest = &files.iter().find(|f| f.path.to_str() == Some("package.json")).unwrap().contents;
-    assert!(manifest.contains("    \"acme-encodings\": \"^0.2.0\""), "{manifest}");
+    assert!(manifest.contains("    \"acme-wire\": \"^0.2.0\""), "{manifest}");
     assert_eq!(manifest.matches("@comline/runtime").count(), 1, "{manifest}");
 }
 
@@ -1532,7 +1532,7 @@ fn handshake_none_passes_no_handshake_and_documents_what_is_given_up() {
                 name: "unverified".into(),
                 value: ConfigValue::Str("the 2009 gateway".into()),
             },
-            FrozenUnit::Unverified(vec![Guarantee::SchemaAgreement, Guarantee::EncodingAgreement]),
+            FrozenUnit::Unverified(vec![Guarantee::SchemaAgreement, Guarantee::WireAgreement]),
         ],
         name: "Gate".into(),
         functions: vec![function("ping", vec![], Some(TypeRef::Primitive(PrimitiveType::U32)), vec![])],
@@ -1550,22 +1550,22 @@ fn handshake_none_passes_no_handshake_and_documents_what_is_given_up() {
                     name: "unverified".into(),
                     value: ConfigValue::Str("the 2009 gateway".into()),
                 },
-                FrozenUnit::Unverified(vec![Guarantee::SchemaAgreement, Guarantee::EncodingAgreement]),
+                FrozenUnit::Unverified(vec![Guarantee::SchemaAgreement, Guarantee::WireAgreement]),
             ],
             name: "Gate".into(),
             functions: vec![function("ping", vec![], Some(TypeRef::Primitive(PrimitiveType::U32)), vec![])],
             span: (0, 0),
         })];
         if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = &mut units[0] {
-            parameters.push(FrozenUnit::Property { name: "framing".into(), value: ConfigValue::Str("datagram".into()) });
+            parameters.push(FrozenUnit::Property { name: "envelope".into(), value: ConfigValue::Str("comline.call@1".into()) });
         }
         one(units)
     };
 
     assert!(out.contains("    NoHandshake,\n"), "{out}");
-    assert!(out.contains("await Client.connect(transport, codec, IR_HASH, framing, new NoHandshake())"));
+    assert!(out.contains("await Client.connect(transport, codec, IR_HASH, envelope, new NoHandshake())"));
     assert!(out.contains(".serve(transport, IR_HASH, new NoHandshake())"));
-    let doc = "/**\n * **Unverified:** gives up schema agreement and encoding agreement.\n \
+    let doc = "/**\n * **Unverified:** gives up schema agreement and wire agreement.\n \
                * Reason given: the 2009 gateway\n */\n";
     assert!(out.contains(&format!("{doc}export class GateDispatcher")), "{out}");
     assert!(out.contains(&format!("{doc}export class GateClient")), "{out}");
@@ -1578,7 +1578,7 @@ fn unverified_gate(marker: ConfigValue, set: Vec<comline_core::schema::ir::froze
         parameters: vec![
             FrozenUnit::Property { name: "unverified".into(), value: marker },
             FrozenUnit::Unverified(set),
-            FrozenUnit::Property { name: "framing".into(), value: ConfigValue::Str("datagram".into()) },
+            FrozenUnit::Property { name: "envelope".into(), value: ConfigValue::Str("comline.call@1".into()) },
         ],
         name: "Gate".into(),
         functions: vec![function("ping", vec![], None, vec![])],
@@ -1586,7 +1586,7 @@ fn unverified_gate(marker: ConfigValue, set: Vec<comline_core::schema::ir::froze
     })])
 }
 
-/// core#253: the cause was recomputed from the official encodings, so a
+/// core#253: the cause was recomputed from the official wire entries, so a
 /// protocol given up only for its size read as `(handshake ...)`.
 #[test]
 fn unverified_docs_render_the_frozen_reasons_not_a_handshake() {
@@ -1598,8 +1598,8 @@ fn unverified_docs_render_the_frozen_reasons_not_a_handshake() {
     assert!(out.contains(&format!("{doc}export class GateClient")), "{out}");
     assert!(!out.contains("(handshake"), "{out}");
 
-    let out = unverified_gate(ConfigValue::Str("lines has no vectors".into()), vec![Guarantee::EncodingConformance]);
-    assert!(out.contains(" * **Unverified:** gives up encoding conformance.\n * Reason given: lines has no vectors\n"), "{out}");
+    let out = unverified_gate(ConfigValue::Str("lines has no vectors".into()), vec![Guarantee::WireConformance]);
+    assert!(out.contains(" * **Unverified:** gives up wire conformance.\n * Reason given: lines has no vectors\n"), "{out}");
     assert!(!out.contains("(handshake"), "{out}");
 
     // Nothing recorded beside a bounded size: what the build shows for it.
@@ -1638,14 +1638,14 @@ fn a_protocol_with_the_default_handshake_imports_no_no_handshake() {
 /// Two protocols on one connection: `Chat`, which the accepting side
 /// provides, and `Events`, which the dialling side does.
 const LINK: &str = r#"
-@framing = "datagram@2"
+@envelope = "comline.call@2"
 protocol Chat {
     function send(text: string) -> u64;
     function count() -> u64;
 }
 
 @provider = Client
-@framing = "datagram@2"
+@envelope = "comline.call@2"
 protocol Events {
     function message(text: string) -> bool;
     function ping();
@@ -1681,18 +1681,18 @@ fn async_changes_nothing_in_typescript() {
     assert!(plain[0].contents.contains("Promise<"));
 }
 
-/// [`LINK`] over JSON-RPC: `Chat` names only its framing, and joins the
+/// [`LINK`] over JSON-RPC: `Chat` names only its envelope, and joins the
 /// connection because `Events`, which the client provides, is on one;
 /// `Events` qualifies its method names.
 const LINK_JSONRPC: &str = r#"
-@framing = "jsonrpc"
+@envelope = "jsonrpc"
 protocol Chat {
     function send(text: string) -> u64;
     function count() -> u64;
 }
 
 @provider = Client
-@framing = { name = "jsonrpc", method_names = qualified }
+@envelope = { name = "jsonrpc", method_names = qualified }
 protocol Events {
     function message(text: string) -> bool;
     function ping();
@@ -1713,7 +1713,7 @@ fn jsonrpc_on_a_connection_names_calls_by_method() {
     assert!(out.contains(r#"export const EVENTS_CALLS = ["link.Events/message", "link.Events/ping"] as const;"#), "{out}");
     assert!(out.contains(r#"name: "link.Events/message""#), "the sender calls the qualified method: {out}");
     assert!(!out.contains("ChatClient"), "Chat is on the connection too");
-    assert!(out.contains("new JsonRpcConnectionFraming()"), "the dispatcher's doc says how to open it: {out}");
+    assert!(out.contains("new JsonRpcConnectionEnvelope()"), "the dispatcher's doc says how to open it: {out}");
 }
 
 /// Two JSON-RPC protocols the server provides on one connection, both with
@@ -1723,15 +1723,15 @@ fn bare_jsonrpc_names_that_would_clash_on_a_connection_are_refused() {
     use comline_core::schema::ir::compiler::interpreter::incremental::IncrementalInterpreter;
     use comline_core::schema::ir::compiler::Compile;
 
-    let source = |admin_framing: &str| {
+    let source = |admin_envelope: &str| {
         format!(
-            "@framing = \"jsonrpc\"\nprotocol Chat {{\n    function send(text: string) -> u64;\n}}\n\n\
-             @framing = {admin_framing}\nprotocol Admin {{\n    function send(text: string) -> u64;\n}}\n\n\
-             @provider = Client\n@framing = \"jsonrpc\"\nprotocol Events {{\n    function ping();\n}}\n"
+            "@envelope = \"jsonrpc\"\nprotocol Chat {{\n    function send(text: string) -> u64;\n}}\n\n\
+             @envelope = {admin_envelope}\nprotocol Admin {{\n    function send(text: string) -> u64;\n}}\n\n\
+             @provider = Client\n@envelope = \"jsonrpc\"\nprotocol Events {{\n    function ping();\n}}\n"
         )
     };
-    let generate = |admin_framing: &str| {
-        let schemas = vec![("link".to_string(), IncrementalInterpreter::from_source(&source(admin_framing)))];
+    let generate = |admin_envelope: &str| {
+        let schemas = vec![("link".to_string(), IncrementalInterpreter::from_source(&source(admin_envelope)))];
         generate_typescript(&code_req(&schemas)).map(|_| ())
     };
     let err = generate("\"jsonrpc\"").unwrap_err().to_string();
@@ -1755,7 +1755,7 @@ fn generated_jsonrpc_link_matches_the_runtime_test_fixture() {
     bless_fixture("link_jsonrpc", &generate_typescript(&code_req(&schemas)).unwrap());
 }
 
-/// A package of protocols across schemas, none naming a framing: on one
+/// A package of protocols across schemas, none naming an envelope: on one
 /// connection by default, served through the package's `Services`.
 const GAME: &str = "protocol Account {\n    function login(name: string) -> u32;\n}\n\n\
                     protocol Player {\n    function level(id: u32) -> u64;\n}\n";
@@ -1809,7 +1809,7 @@ fn the_package_connection_gets_services_and_serve() {
 
 /// The package's `serve` and `connect`, kept in
 /// `runtime/test/generated/services/` so the Node job type-checks and runs
-/// them over `packed@1`. Regenerate with `TS_BLESS=1`.
+/// them over `comline.packed@1`. Regenerate with `TS_BLESS=1`.
 #[test]
 fn generated_services_match_the_runtime_test_fixture() {
     let schemas = game_schemas();
@@ -1903,7 +1903,7 @@ fn a_name_an_escape_would_take_is_refused() {
 }
 
 /// Schema names that the generated code also needs: what it imports from
-/// `@comline/runtime` (`Layout`, `Peer`, `Client`, `DatagramFraming`), and
+/// `@comline/runtime` (`Layout`, `Peer`, `Client`, `Call1Envelope`), and
 /// globals (`Promise`, `Uint8Array`). Declared in one schema and imported by
 /// another, beside functions named `then`, `constructor`, `peer` and
 /// `client` (comline-typescript#116). A schema keeps its names; the runtime's
@@ -1916,14 +1916,14 @@ fn a_name_an_escape_would_take_is_refused() {
 fn schema_names_the_generated_code_also_needs_are_kept() {
     let structs = [
         "Layout", "Peer", "Dispatch", "Codec", "Connection", "Reply", "Kind", "Client", "Server", "Transport",
-        "Framing", "RuntimeError", "DatagramFraming", "PackedCodec", "Promise", "Uint8Array",
+        "Envelope", "RuntimeError", "Call1Envelope", "PackedCodec", "Promise", "Uint8Array",
     ];
     let mut shapes: String = structs.iter().map(|name| format!("struct {name} {{\n    a: u8\n}}\n\n")).collect();
     shapes.push_str(
         "protocol Wire {\n    function then(l: Layout) -> Promise;\n    function constructor(p: Peer) -> Reply;\n    \
          function peer(c: Codec) -> Connection;\n    function client(k: Kind) -> Uint8Array;\n}\n\n\
-         @framing = \"datagram\"\nprotocol Lock {\n    function then(c: Client) -> Server;\n    \
-         function client(t: Transport) -> Framing;\n    function peer(f: DatagramFraming, p: PackedCodec) -> RuntimeError;\n}\n",
+         @envelope = \"comline.call@1\"\nprotocol Lock {\n    function then(c: Client) -> Server;\n    \
+         function client(t: Transport) -> Envelope;\n    function peer(f: Call1Envelope, p: PackedCodec) -> RuntimeError;\n}\n",
     );
     const USER: &str = "use shapes::Layout\nuse shapes::Promise\n\n\
         struct Uses {\n    l: Layout\n    p: Promise\n}\n\n\
@@ -1937,7 +1937,7 @@ fn schema_names_the_generated_code_also_needs_are_kept() {
     let (shapes, user) = (file("shapes.ts"), file("user.ts"));
     for line in [
         "    Client as $Client,",
-        "    DatagramFraming as $DatagramFraming,",
+        "    Call1Envelope as $Call1Envelope,",
         "    type Layout as $Layout,",
         "export interface Layout {",
         "export const LayoutLayout: $Layout = ",
@@ -1948,8 +1948,8 @@ fn schema_names_the_generated_code_also_needs_are_kept() {
         "    async then_(params: WireThenParams): globalThis.Promise<Promise> {",
         "    async peer_(params: WirePeerParams): globalThis.Promise<Connection> {",
         "    private readonly client: $Client;",
-        "    async client_(params: LockClientParams): globalThis.Promise<Framing> {",
-        "export function serveLock(impl: Lock, transport: $Transport, codec: $Codec = Format, framing: $Framing = new $DatagramFraming()): globalThis.Promise<void> {",
+        "    async client_(params: LockClientParams): globalThis.Promise<Envelope> {",
+        "export function serveLock(impl: Lock, transport: $Transport, codec: $Codec = Format, envelope: $Envelope = new $Call1Envelope()): globalThis.Promise<void> {",
         // `Lock` is lockstep, so its helper's default codec is the package's.
         "import { Format } from \"./wire.js\";",
         // The wire names are the schema's.
@@ -2043,19 +2043,19 @@ fn generated_bounds_match_the_runtime_test_fixture() {
     bless_fixture("bounds", &generate_typescript(&code_req(&schemas)).unwrap());
 }
 
-// ── datagram@3 + comline@2 ─────────────────────────────────────────────────
+// ── comline.call@3 + comline.handshake@2 ─────────────────────────────────────────────────
 
-/// Version 0.1.0 of a package choosing `datagram@3` and `comline@2`.
-const CHAT_V1: &str = "@framing = \"datagram@3\"\n@handshake = { name = \"comline@2\", newer_consumer = \"degrade\" }\n\
+/// Version 0.1.0 of a package choosing `comline.call@3` and `comline.handshake@2`.
+const CHAT_V1: &str = "@envelope = \"comline.call@3\"\n@handshake = { name = \"comline.handshake@2\", newer_consumer = \"degrade\" }\n\
     protocol Chat {\n    function hello(name: string) -> u32;\n    function shout(text: string) -> u32;\n}\n";
 /// Version 0.2.0: `shout` moved first and `whisper` added. Each keeps its
 /// wire number, so an old peer still answers the right one.
-const CHAT_V2: &str = "@framing = \"datagram@3\"\n@handshake = { name = \"comline@2\", newer_consumer = \"degrade\" }\n\
+const CHAT_V2: &str = "@envelope = \"comline.call@3\"\n@handshake = { name = \"comline.handshake@2\", newer_consumer = \"degrade\" }\n\
     protocol Chat {\n    function shout(text: string) -> u32;\n    function whisper(text: string) -> u32;\n    \
     function hello(name: string) -> u32;\n}\n";
 
 /// The facts core's history would give `chat::Chat` at `version`, with the
-/// encodings' real parameter hashes. The same as comline-rust's test, so the
+/// wire entries' real parameter hashes. The same as comline-rust's test, so the
 /// two languages' output can meet.
 fn chat_facts(
     id: &str,
@@ -2063,10 +2063,10 @@ fn chat_facts(
     shape: &str,
     functions: &[(&str, u16)],
 ) -> comline_codegen::facts::PackageFacts {
-    use comline_codegen::facts::{EncodingFacts, FunctionFacts, PackageFacts, ProtocolFacts};
-    let encoding = |kind: &str, name: &str| {
-        let e = comline_core::compat::encoding(kind, name, Default::default());
-        EncodingFacts {
+    use comline_codegen::facts::{WireEntryFacts, FunctionFacts, PackageFacts, ProtocolFacts};
+    let wire_entry = |kind: &str, name: &str| {
+        let e = comline_core::compat::wire_facts(kind, name, Default::default());
+        WireEntryFacts {
             kind: e.kind,
             name: e.name,
             params: e.params,
@@ -2092,10 +2092,10 @@ fn chat_facts(
                 })
                 .collect(),
         }],
-        encodings: vec![
-            encoding("format", "packed@1"),
-            encoding("framing", "datagram@3"),
-            encoding("handshake", "comline@2"),
+        wire_entries: vec![
+            wire_entry("format", "comline.packed@1"),
+            wire_entry("envelope", "comline.call@3"),
+            wire_entry("handshake", "comline.handshake@2"),
         ],
     }
 }
@@ -2110,13 +2110,13 @@ fn chat_req(source: &str, facts: comline_codegen::facts::PackageFacts) -> Genera
     req
 }
 
-/// Three packages' output, kept in `runtime/test/generated/comline2/` so the
-/// Node job runs them against each other (`generated-comline2.test.ts`):
+/// Three packages' output, kept in `runtime/test/generated/handshake2/` so the
+/// Node job runs them against each other (`generated-handshake2.test.ts`):
 /// `old` (0.1.0), `new` (0.2.0, functions reordered and one added) and
 /// `alien` (the 0.1.0 schema under another package id). Regenerate with
 /// `TS_BLESS=1`.
 #[test]
-fn generated_comline2_matches_the_runtime_test_fixture() {
+fn generated_handshake2_matches_the_runtime_test_fixture() {
     const ID: &str = "0123456789abcdef0123456789abcdef";
     const ALIEN: &str = "fedcba9876543210fedcba9876543210";
     let v1 = [("hello", 0), ("shout", 1)];
@@ -2141,7 +2141,7 @@ fn generated_comline2_matches_the_runtime_test_fixture() {
     ];
     for (name, req) in &packages {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../runtime/test/generated/comline2")
+            .join("../runtime/test/generated/handshake2")
             .join(name);
         for file in generate_typescript(req).unwrap() {
             let path = dir.join(&file.path);
@@ -2153,7 +2153,7 @@ fn generated_comline2_matches_the_runtime_test_fixture() {
             let committed = std::fs::read_to_string(&path).unwrap_or_default();
             assert_eq!(
                 file.contents, committed,
-                "generated comline@2 output drifted from {} — re-bless with TS_BLESS=1 cargo test -p comline-codegen-typescript",
+                "generated comline.handshake@2 output drifted from {} — re-bless with TS_BLESS=1 cargo test -p comline-codegen-typescript",
                 path.display()
             );
         }
@@ -2174,24 +2174,24 @@ fn generated_comline2_matches_the_runtime_test_fixture() {
 
 /// Two applications in one package, a protocol per side in each: `Chat` and
 /// `Events` in `public`, `Admin` and `Alerts` in `admin`.
-const PUBLIC: &str = "@framing = \"datagram@3\"\n@handshake = \"comline@2\"\n\
+const PUBLIC: &str = "@envelope = \"comline.call@3\"\n@handshake = \"comline.handshake@2\"\n\
     protocol Chat {\n    function send(text: string) -> u32;\n}\n\n\
-    @framing = \"datagram@3\"\n@handshake = \"comline@2\"\n@provider = Client\n\
+    @envelope = \"comline.call@3\"\n@handshake = \"comline.handshake@2\"\n@provider = Client\n\
     protocol Events {\n    function shown(n: u32) -> bool;\n}\n";
-const ADMIN: &str = "@framing = \"datagram@3\"\n@handshake = \"comline@2\"\n\
+const ADMIN: &str = "@envelope = \"comline.call@3\"\n@handshake = \"comline.handshake@2\"\n\
     protocol Admin {\n    function kick(user: u32);\n}\n\n\
-    @framing = \"datagram@3\"\n@handshake = \"comline@2\"\n@provider = Client\n\
+    @envelope = \"comline.call@3\"\n@handshake = \"comline.handshake@2\"\n@provider = Client\n\
     protocol Alerts {\n    function raised(code: u32);\n}\n";
 
 /// The request for the two applications, with the facts core's history would
 /// give: four protocols, wire numbers 0 to 3, one function each.
 fn subset_req() -> GenerateRequest {
-    use comline_codegen::facts::{EncodingFacts, FunctionFacts, PackageFacts, ProtocolFacts};
+    use comline_codegen::facts::{WireEntryFacts, FunctionFacts, PackageFacts, ProtocolFacts};
     use comline_core::schema::ir::compiler::interpreter::incremental::IncrementalInterpreter;
     use comline_core::schema::ir::compiler::Compile;
-    let encoding = |kind: &str, name: &str| {
-        let e = comline_core::compat::encoding(kind, name, Default::default());
-        EncodingFacts { kind: e.kind, name: e.name, params: e.params, param_hash: e.param_hash }
+    let wire_entry = |kind: &str, name: &str| {
+        let e = comline_core::compat::wire_facts(kind, name, Default::default());
+        WireEntryFacts { kind: e.kind, name: e.name, params: e.params, param_hash: e.param_hash }
     };
     let protocol = |namespace: &str, name: &str, number: u16, shape: &str, function: &str| ProtocolFacts {
         path: format!("{namespace}::{name}"),
@@ -2211,10 +2211,10 @@ fn subset_req() -> GenerateRequest {
             protocol("admin", "Admin", 2, "cc", "kick"),
             protocol("admin", "Alerts", 3, "dd", "raised"),
         ],
-        encodings: vec![
-            encoding("format", "packed@1"),
-            encoding("framing", "datagram@3"),
-            encoding("handshake", "comline@2"),
+        wire_entries: vec![
+            wire_entry("format", "comline.packed@1"),
+            wire_entry("envelope", "comline.call@3"),
+            wire_entry("handshake", "comline.handshake@2"),
         ],
     };
     let mut req = code_req(&[
@@ -2248,7 +2248,7 @@ fn generated_subset_matches_the_runtime_test_fixture() {
 
 /// Wire numbers come from the facts or not at all.
 #[test]
-fn datagram3_without_its_facts_is_refused() {
+fn call3_without_its_facts_is_refused() {
     let mut req = chat_req(
         CHAT_V1,
         chat_facts(
@@ -2301,7 +2301,7 @@ fn a_lockstep_protocols_entry_points_are_named_at_the_package_entry() {
     let files = generate_typescript(&lib_req(&schemas)).unwrap();
     let index = &files.iter().find(|f| f.path.to_str() == Some("src/index.ts")).unwrap().contents;
     for expected in [
-        "`chat.Chat` has its own framing: implement it and run `chat.serveChat(impl, transport)` (which serves `chat.ChatDispatcher`), ",
+        "`chat.Chat` has its own envelope: implement it and run `chat.serveChat(impl, transport)` (which serves `chat.ChatDispatcher`), ",
         "or dial with `await chat.ChatClient.connect(transport)` and call `client.send(…)`.",
         " * @packageDocumentation\n",
     ] {
@@ -2394,7 +2394,7 @@ fn the_shared_constants_are_defined_once() {
 fn lockstep_files_share_one_format() {
     use comline_core::schema::ir::compiler::interpreter::incremental::IncrementalInterpreter;
     use comline_core::schema::ir::compiler::Compile;
-    let source = |name: &str| format!("@framing = \"datagram\"\nprotocol {name} {{\n    function ping() -> u8;\n}}\n");
+    let source = |name: &str| format!("@envelope = \"comline.call@1\"\nprotocol {name} {{\n    function ping() -> u8;\n}}\n");
     let schemas = vec![
         ("one".to_string(), IncrementalInterpreter::from_source(&source("One"))),
         ("two".to_string(), IncrementalInterpreter::from_source(&source("Two"))),

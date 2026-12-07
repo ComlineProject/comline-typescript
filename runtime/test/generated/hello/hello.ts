@@ -6,18 +6,18 @@ import {
     Server,
     RuntimeError,
     resolveKind,
-    DatagramFraming,
+    Call1Envelope,
     type Codec,
     type Connection,
     type Dispatch,
-    type Framing,
+    type Envelope,
     type Kind,
     type Peer,
     type Reply,
     type Transport,
 } from "@comline/runtime";
 
-import { HelloHandshake } from "acme-encodings";
+import { HelloHandshake } from "acme-wire";
 
 import { Format } from "./wire.js";
 
@@ -66,8 +66,8 @@ export class ClockClient {
         this.client = client;
     }
 
-    static async connect(transport: Transport, codec: Codec = Format, framing: Framing = new DatagramFraming()): Promise<ClockClient> {
-        return new ClockClient(await Client.connect(transport, codec, IR_HASH, framing, new HelloHandshake()));
+    static async connect(transport: Transport, codec: Codec = Format, envelope: Envelope = new Call1Envelope()): Promise<ClockClient> {
+        return new ClockClient(await Client.connect(transport, codec, IR_HASH, envelope, new HelloHandshake()));
     }
 
     async now(): Promise<number> {
@@ -78,8 +78,8 @@ export class ClockClient {
     }
 }
 
-export function serveClock(impl: Clock, transport: Transport, codec: Codec = Format, framing: Framing = new DatagramFraming()): Promise<void> {
-    return new Server(new ClockDispatcher(impl), codec, framing).serve(transport, IR_HASH, new HelloHandshake());
+export function serveClock(impl: Clock, transport: Transport, codec: Codec = Format, envelope: Envelope = new Call1Envelope()): Promise<void> {
+    return new Server(new ClockDispatcher(impl), codec, envelope).serve(transport, IR_HASH, new HelloHandshake());
 }
 
 export interface Link {

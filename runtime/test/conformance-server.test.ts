@@ -24,7 +24,7 @@ test("version lists what the runtime ships", () => {
         "name_hash",
         "handshake",
         "handshake_check",
-        "envelope",
+        "outcome",
         "request",
         "response",
         "peer_refusal",
@@ -34,32 +34,32 @@ test("version lists what the runtime ships", () => {
         "stream_split",
         "version",
       ],
-      formats: ["json@1", "packed@1"],
-      framings: ["datagram@1", "datagram@2", "jsonrpc@1"],
+      formats: ["json@1", "comline.packed@1"],
+      envelopes: ["comline.call@1", "comline.call@2", "jsonrpc@1"],
     },
   });
 });
 
 test("encodes without bytes, decodes with them, and refuses what it must", () => {
   const input = { kind: "err", id: 258, body: "6669656c6473" };
-  assert.deepEqual(reply(JSON.stringify({ id: 1, op: "envelope", input })), {
+  assert.deepEqual(reply(JSON.stringify({ id: 1, op: "outcome", input })), {
     id: 1,
     bytes: "0102016669656c6473",
   });
   assert.deepEqual(
-    reply(JSON.stringify({ id: "e", op: "envelope", input, bytes: "0102016669656c6473" })),
+    reply(JSON.stringify({ id: "e", op: "outcome", input, bytes: "0102016669656c6473" })),
     { id: "e", accept: true, input },
   );
-  assert.deepEqual(reply('{"id": 3, "op": "request", "input": {"framing": "datagram@1"}, "bytes": ""}'), {
+  assert.deepEqual(reply('{"id": 3, "op": "request", "input": {"envelope": "comline.call@1"}, "bytes": ""}'), {
     id: 3,
     accept: false,
   });
 });
 
 test("handshake_check accepts an agreeing peer, refuses a differing one, and is decode-only", () => {
-  const input = { capabilities: 0, framing: "datagram@1", ir_hash: "1", wire_format: "json@1" };
-  const agree = "434f0101000000000000003885b0bd1f9f6c85d153a199ba45a44405000000";
-  const otherHash = "434f0102000000000000003885b0bd1f9f6c85d153a199ba45a44400000000";
+  const input = { capabilities: 0, envelope: "comline.call@1", ir_hash: "1", wire_format: "json@1" };
+  const agree = "434f0101000000000000003885b0bd1f9f6c8565dd92f1f5567bc405000000";
+  const otherHash = "434f0102000000000000003885b0bd1f9f6c8565dd92f1f5567bc400000000";
   assert.deepEqual(reply(JSON.stringify({ id: 1, op: "handshake_check", input, bytes: agree })), {
     id: 1,
     accept: true,

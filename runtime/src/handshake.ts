@@ -3,51 +3,51 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 /**
- * The connection handshake, a declared axis beside format and framing,
+ * The connection handshake, a declared axis beside format and envelope,
  * matching `comline-runtime`'s `handshake` module. A {@link Handshake} runs on
- * a connection before the first call: Comline's own `comline@1`
- * ({@link ComlineHandshake}, one fixed 31-byte frame each way, byte-compatible
+ * a connection before the first call: Comline's own `comline.handshake@1`
+ * ({@link Handshake1}, one fixed 31-byte frame each way, byte-compatible
  * with the Rust runtime), `none` ({@link NoHandshake}), or a custom one.
  */
 
 import { RuntimeError } from "./contract.js";
-import type { Negotiated } from "./comline2.js";
+import type { Negotiated } from "./handshake2.js";
 import { currentCore } from "./core/core.js";
 import type { Transport } from "./transport.js";
 
 const MAGIC = Uint8Array.of(0x43, 0x4f); // "CO"
 const VERSION = 1;
-/** `[MAGIC:2][VERSION:1][ir_hash:u64][wire_format:u64][framing:u64][caps:u32]`, LE. */
+/** `[MAGIC:2][VERSION:1][ir_hash:u64][wire_format:u64][envelope:u64][caps:u32]`, LE. */
 const LEN = 2 + 1 + 8 + 8 + 8 + 4;
 
 const U64_MASK = (1n << 64n) - 1n;
 
-// Encoding names are versioned, `name@major`, matching the Rust runtime: a later
+// Wire entry names are versioned, `name@major`, matching the Rust runtime: a later
 // `msgpack@2` must never be mistaken for `msgpack@1`. The handshake hashes them.
 
-/** Name of Comline's default datagram framing. */
-export const FRAMING_DATAGRAM = "datagram@1";
-/** Name of the datagram framing with a request/reply kind and a protocol number ({@link Datagram2Framing}). */
-export const FRAMING_DATAGRAM2 = "datagram@2";
-/** Name of the datagram framing that addresses calls by wire numbers ({@link Datagram3Framing}). */
-export const FRAMING_DATAGRAM3 = "datagram@3";
+/** Name of Comline's default `comline.call` envelope. */
+export const ENVELOPE_CALL1 = "comline.call@1";
+/** Name of the `comline.call` envelope with a request/reply kind and a protocol number ({@link Call2Envelope}). */
+export const ENVELOPE_CALL2 = "comline.call@2";
+/** Name of the `comline.call` envelope that addresses calls by wire numbers ({@link Call3Envelope}). */
+export const ENVELOPE_CALL3 = "comline.call@3";
 
-/** Name of the JSON-RPC 2.0 framing ({@link JsonRpcFraming}). */
-export const FRAMING_JSONRPC = "jsonrpc@1";
+/** Name of the JSON-RPC 2.0 envelope ({@link JsonRpcEnvelope}). */
+export const ENVELOPE_JSONRPC = "jsonrpc@1";
 /** Name of the JSON wire format ({@link JsonCodec}). */
 export const FORMAT_JSON = "json@1";
 /** Name of the packed wire format (`PackedCodec`): fixed-width fields back to back. */
-export const FORMAT_PACKED = "packed@1";
+export const FORMAT_PACKED = "comline.packed@1";
 
-/** Name of Comline's own handshake ({@link ComlineHandshake}). */
-export const HANDSHAKE_COMLINE = "comline@1";
-/** Name of the handshake that checks compatibility by each version's facts (`Comline2Handshake`). */
-export const HANDSHAKE_COMLINE2 = "comline@2";
+/** Name of Comline's own handshake ({@link Handshake1}). */
+export const HANDSHAKE_1 = "comline.handshake@1";
+/** Name of the handshake that checks compatibility by each version's facts (`Handshake2`). */
+export const HANDSHAKE_2 = "comline.handshake@2";
 /** Name of the official "no handshake" choice ({@link NoHandshake}). Unversioned. */
 export const HANDSHAKE_NONE = "none";
 
 /**
- * 64-bit FNV-1a over a name's UTF-8 bytes. Folds a wire-format / framing name
+ * 64-bit FNV-1a over a name's UTF-8 bytes. Folds a wire-format / envelope name
  * into the fixed-size handshake without a registry; matches
  * `comline_runtime::contract::name_hash`.
  */
@@ -112,14 +112,14 @@ export interface Facts {
   irHash: bigint;
   /** The wire format's name, e.g. `"json"` — hashed in. */
   wireFormat: string;
-  /** The framing's name, e.g. {@link FRAMING_DATAGRAM} — hashed in. */
-  framing: string;
+  /** The envelope's name, e.g. {@link ENVELOPE_CALL1} — hashed in. */
+  envelope: string;
   /** Transport capability bits. Advisory: a difference here is not a mismatch. */
   capabilities?: number;
 }
 
 /**
- * The frame of the `comline@1` handshake: what each end declares when a
+ * The frame of the `comline.handshake@1` handshake: what each end declares when a
  * connection opens.
  */
 export class HandshakeFrame {
@@ -132,8 +132,8 @@ export class HandshakeFrame {
   private readonly irHi: number;
   private readonly formatLo: number;
   private readonly formatHi: number;
-  private readonly framingLo: number;
-  private readonly framingHi: number;
+  private readonly envelopeLo: number;
+  private readonly envelopeHi: number;
 
   constructor(init: Facts) {
     const ir = init.irHash & U64_MASK;
@@ -142,9 +142,9 @@ export class HandshakeFrame {
     nameHashWords(init.wireFormat);
     this.formatLo = WORDS[0]!;
     this.formatHi = WORDS[1]!;
-    nameHashWords(init.framing);
-    this.framingLo = WORDS[0]!;
-    this.framingHi = WORDS[1]!;
+    nameHashWords(init.envelope);
+    this.envelopeLo = WORDS[0]!;
+    this.envelopeHi = WORDS[1]!;
     this.capabilities = (init.capabilities ?? 0) >>> 0;
   }
 
@@ -158,9 +158,9 @@ export class HandshakeFrame {
     return join(this.formatLo, this.formatHi);
   }
 
-  /** {@link nameHash} of the framing's name. */
-  get framing(): bigint {
-    return join(this.framingLo, this.framingHi);
+  /** {@link nameHash} of the envelope's name. */
+  get envelope(): bigint {
+    return join(this.envelopeLo, this.envelopeHi);
   }
 
   /** The fixed 31-byte frame. */
@@ -176,8 +176,8 @@ export class HandshakeFrame {
     put32(frame, 7, this.irHi);
     put32(frame, 11, this.formatLo);
     put32(frame, 15, this.formatHi);
-    put32(frame, 19, this.framingLo);
-    put32(frame, 23, this.framingHi);
+    put32(frame, 19, this.envelopeLo);
+    put32(frame, 23, this.envelopeHi);
     put32(frame, 27, this.capabilities);
     return frame;
   }
@@ -196,14 +196,14 @@ export class HandshakeFrame {
     h.irHi = get32(frame, 7);
     h.formatLo = get32(frame, 11);
     h.formatHi = get32(frame, 15);
-    h.framingLo = get32(frame, 19);
-    h.framingHi = get32(frame, 23);
+    h.envelopeLo = get32(frame, 19);
+    h.envelopeHi = get32(frame, 23);
     return h as unknown as HandshakeFrame;
   }
 
   /**
    * Check a peer's declaration against this one. Throws
-   * `RuntimeError("handshake")` if `irHash`, `wireFormat`, or `framing`
+   * `RuntimeError("handshake")` if `irHash`, `wireFormat`, or `envelope`
    * disagree; capability bits are allowed to differ.
    */
   check(peer: HandshakeFrame): void {
@@ -212,8 +212,8 @@ export class HandshakeFrame {
       this.irHi === peer.irHi &&
       this.formatLo === peer.formatLo &&
       this.formatHi === peer.formatHi &&
-      this.framingLo === peer.framingLo &&
-      this.framingHi === peer.framingHi;
+      this.envelopeLo === peer.envelopeLo &&
+      this.envelopeHi === peer.envelopeHi;
     if (!agree) throw RuntimeError.handshake();
   }
 }
@@ -225,8 +225,8 @@ interface Fields {
   irHi: number;
   formatLo: number;
   formatHi: number;
-  framingLo: number;
-  framingHi: number;
+  envelopeLo: number;
+  envelopeHi: number;
 }
 
 /**
@@ -236,7 +236,7 @@ interface Fields {
  * `RuntimeError("handshake")`).
  */
 export interface Handshake {
-  /** The versioned name: {@link HANDSHAKE_COMLINE}, {@link HANDSHAKE_NONE}, or a namespaced custom one. */
+  /** The versioned name: {@link HANDSHAKE_1}, {@link HANDSHAKE_NONE}, or a namespaced custom one. */
   readonly name: string;
   /** Run the consumer's side over `transport`. */
   initiate(transport: Transport, local: Facts): Promise<void>;
@@ -244,7 +244,7 @@ export interface Handshake {
   respond(transport: Transport, local: Facts): Promise<void>;
   /**
    * What the handshake agreed protocol by protocol, once it has run and
-   * succeeded: only `comline@2` negotiates that way, so a handshake without
+   * succeeded: only `comline.handshake@2` negotiates that way, so a handshake without
    * this has nothing to give. A connection opened with this handshake
    * (`Connection.connect`, `accept`) keeps it, and its `provide` refuses a
    * protocol the handshake didn't accept. Without one there is nothing to
@@ -254,18 +254,18 @@ export interface Handshake {
 }
 
 /**
- * `comline@1`: each end sends its {@link HandshakeFrame} and refuses unless the
- * peer's names the same schema, format and framing.
+ * `comline.handshake@1`: each end sends its {@link HandshakeFrame} and refuses unless the
+ * peer's names the same schema, format and envelope.
  */
-export class ComlineHandshake implements Handshake {
-  readonly name = HANDSHAKE_COMLINE;
+export class Handshake1 implements Handshake {
+  readonly name = HANDSHAKE_1;
 
   initiate(transport: Transport, local: Facts): Promise<void> {
-    return ComlineHandshake.exchange(transport, local);
+    return Handshake1.exchange(transport, local);
   }
 
   respond(transport: Transport, local: Facts): Promise<void> {
-    return ComlineHandshake.exchange(transport, local);
+    return Handshake1.exchange(transport, local);
   }
 
   // The exchange runs on the Comline core when the realm has already loaded
@@ -278,7 +278,7 @@ export class ComlineHandshake implements Handshake {
   private static async exchange(transport: Transport, local: Facts): Promise<void> {
     const core = currentCore();
     if (core) {
-      const ours = core.handshakeEncode(local.irHash, local.wireFormat, local.framing, local.capabilities);
+      const ours = core.handshakeEncode(local.irHash, local.wireFormat, local.envelope, local.capabilities);
       await transport.send(ours);
       core.handshakeCheck(ours, await transport.recv());
       return;
@@ -291,7 +291,7 @@ export class ComlineHandshake implements Handshake {
   }
 }
 
-/** `none`: nothing is sent or checked. Gives up schema and encoding agreement. */
+/** `none`: nothing is sent or checked. Gives up schema and wire agreement. */
 export class NoHandshake implements Handshake {
   readonly name = HANDSHAKE_NONE;
 

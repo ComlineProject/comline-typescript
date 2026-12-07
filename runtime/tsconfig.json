@@ -18,7 +18,7 @@
     "baseUrl": ".",
     "paths": {
       "@comline/runtime": ["./src/index.ts"],
-      "acme-encodings": ["./test/generated/acme-encodings.ts"]
+      "acme-wire": ["./test/generated/acme-wire.ts"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts"]

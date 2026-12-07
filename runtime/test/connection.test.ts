@@ -3,14 +3,14 @@ import { test } from "node:test";
 
 import {
   Connection,
-  Datagram2Framing,
+  Call2Envelope,
   JsonCodec,
   RuntimeError,
   call,
   duplex,
   type Codec,
   type Dispatch,
-  type Envelope,
+  type Outcome,
   type Kind,
   type Peer,
   type Reply,
@@ -32,9 +32,9 @@ const CHAT = 0;
 const EVENTS = 1;
 const IR_HASH = 0x1234n;
 
-function okValue<T>(codec: Codec, envelope: Envelope): T {
-  if ("ok" in envelope) return codec.decode<T>(envelope.ok);
-  throw "fault" in envelope ? RuntimeError.provider() : RuntimeError.remote(envelope.err.id);
+function okValue<T>(codec: Codec, outcome: Outcome): T {
+  if ("ok" in outcome) return codec.decode<T>(outcome.ok);
+  throw "fault" in outcome ? RuntimeError.provider() : RuntimeError.remote(outcome.err.id);
 }
 
 /** How many messages a connection's chat has sent, kept on the connection. */
@@ -191,8 +191,8 @@ test("a mismatched handshake refuses the connection", async () => {
   }
 });
 
-test("datagram@2 frames round trip", () => {
-  const f = new Datagram2Framing();
+test("comline.call@2 frames round trip", () => {
+  const f = new Call2Envelope();
   const request = f.encodeRequest(300, call(5, "x"), 42n, new Uint8Array([9]));
   assert.deepEqual(f.decode(request), {
     kind: "request",
@@ -205,7 +205,7 @@ test("datagram@2 frames round trip", () => {
     kind: "reply",
     protocol: 1,
     requestId: 7n,
-    envelope: { err: { id: 2, body: new Uint8Array([1]) } },
+    outcome: { err: { id: 2, body: new Uint8Array([1]) } },
   });
   assert.equal(f.decode(new Uint8Array([0, 0x80, 0x00])), undefined, "overlong protocol number");
   assert.throws(() => f.encodeRequest(0x10000, call(0, ""), 0n, new Uint8Array()));

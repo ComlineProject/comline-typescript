@@ -3,22 +3,22 @@ import { test } from "node:test";
 
 import {
   Client,
-  DatagramFraming,
-  FRAMING_DATAGRAM,
+  Call1Envelope,
+  ENVELOPE_CALL1,
   HandshakeFrame,
-  HANDSHAKE_COMLINE,
+  HANDSHAKE_1,
   HANDSHAKE_NONE,
-  ComlineHandshake,
+  Handshake1,
   NoHandshake,
   type Facts,
   type Handshake,
   type Transport,
   JsonCodec,
-  JsonRpcFraming,
+  JsonRpcEnvelope,
   type Codec,
   type Dispatch,
+  type Outcome,
   type Envelope,
-  type Framing,
   type Kind,
   Reply,
   RuntimeError,
@@ -88,7 +88,7 @@ class ChatClient {
   constructor(private readonly client: Client) {}
 
   async send(text: string): Promise<Message> {
-    const env: Envelope = await this.client.call({ id: 0, name: "send" }, { text });
+    const env: Outcome = await this.client.call({ id: 0, name: "send" }, { text });
     if ("ok" in env) return this.client.codec.decode<Message>(env.ok);
     if ("fault" in env) throw RuntimeError.provider();
     if (env.err.id === 0) throw new RejectedError(this.client.codec.decode<Rejected>(env.err.body));
@@ -102,13 +102,13 @@ class ChatClient {
 
 const IR_HASH = 0xbdbe5c6fd7420bd0n;
 
-function stack(framing: () => Framing): { codec: Codec; framing: Framing } {
-  return { codec: new JsonCodec(), framing: framing() };
+function stack(envelope: () => Envelope): { codec: Codec; envelope: Envelope } {
+  return { codec: new JsonCodec(), envelope: envelope() };
 }
 
-for (const [label, mkFraming] of [
-  ["datagram", () => new DatagramFraming()],
-  ["jsonrpc", () => new JsonRpcFraming()],
+for (const [label, mkEnvelope] of [
+  ["comline.call@1", () => new Call1Envelope()],
+  ["jsonrpc", () => new JsonRpcEnvelope()],
 ] as const) {
   test(`${label}: a client ⇆ provider round-trip over duplex()`, async () => {
     const [clientSide, providerSide] = duplex();
@@ -124,14 +124,14 @@ for (const [label, mkFraming] of [
       },
     };
 
-    const s = stack(mkFraming);
-    const provider = new Server(new ChatDispatcher(svc), s.codec, s.framing).serve(
+    const s = stack(mkEnvelope);
+    const provider = new Server(new ChatDispatcher(svc), s.codec, s.envelope).serve(
       providerSide,
       IR_HASH,
     );
 
-    const c = stack(mkFraming);
-    const chat = new ChatClient(await Client.connect(clientSide, c.codec, IR_HASH, c.framing));
+    const c = stack(mkEnvelope);
+    const chat = new ChatClient(await Client.connect(clientSide, c.codec, IR_HASH, c.envelope));
 
     assert.equal((await chat.send("hi")).body, "echo: hi");
 
@@ -155,7 +155,7 @@ test("connect refuses a peer on a wire-format mismatch", async () => {
   const providerHs = new HandshakeFrame({
     irHash: IR_HASH,
     wireFormat: "msgpack",
-    framing: FRAMING_DATAGRAM,
+    envelope: ENVELOPE_CALL1,
   });
   void providerSide.send(providerHs.encode()); // just the handshake frame
   void providerSide.recv();
@@ -190,19 +190,19 @@ test("the declared none sends nothing and checks nothing", async () => {
   await provider;
 });
 
-/** A legacy peer's own hello: `HELLO <framing>`, answered `OK`. Checks no schema. */
+/** A legacy peer's own hello: `HELLO <envelope>`, answered `OK`. Checks no schema. */
 class Hello implements Handshake {
   readonly name = "com.example.hello@1";
 
   async initiate(transport: Transport, local: Facts): Promise<void> {
-    await transport.send(new TextEncoder().encode(`HELLO ${local.framing}`));
+    await transport.send(new TextEncoder().encode(`HELLO ${local.envelope}`));
     const answer = new TextDecoder().decode(await transport.recv());
     if (answer !== "OK") throw RuntimeError.handshake();
   }
 
   async respond(transport: Transport, local: Facts): Promise<void> {
     const hello = new TextDecoder().decode(await transport.recv());
-    const ok = hello === `HELLO ${local.framing}`;
+    const ok = hello === `HELLO ${local.envelope}`;
     await transport.send(new TextEncoder().encode(ok ? "OK" : "NO"));
     if (!ok) throw RuntimeError.handshake();
   }
@@ -232,7 +232,7 @@ test("a custom handshake runs in place of Comline's", async () => {
 });
 
 test("handshakes carry their versioned names", () => {
-  assert.equal(new ComlineHandshake().name, HANDSHAKE_COMLINE);
-  assert.equal(HANDSHAKE_COMLINE, "comline@1");
+  assert.equal(new Handshake1().name, HANDSHAKE_1);
+  assert.equal(HANDSHAKE_1, "comline.handshake@1");
   assert.equal(new NoHandshake().name, HANDSHAKE_NONE);
 });

@@ -17,7 +17,7 @@ decode it), `name-hash`, `handshake`, and `noop` (the loop's own cost).
 `wasm-request-<bytes>-into` is the wasm request encoding into one reused
 array (`encodeRequestInto`) rather than a new one per frame; `--compare`
 pairs it with `ts-request-<bytes>`, whose encode is unchanged.
-`binding-handshake` is the handshake as `ComlineHandshake` runs it, through
+`binding-handshake` is the handshake as `Handshake1` runs it, through
 the runtime's binding (`src/core/core.ts`) over the vendored `core/`.
 `ts-duplex-send-<bytes>` is one frame through `duplex()`: `send`, then the
 peer's `recv`, with its promises run to completion inside the iteration (a
@@ -26,9 +26,9 @@ forced microtask checkpoint, `%PerformMicrotaskCheckpoint`).
 the difference is what the `Transport` contract's copy costs (`send` gives the
 frame back when it resolves, so an in-memory transport has to copy it).
 `ts-roundtrip-<bytes>` and `wasm-roundtrip-<bytes>` are one call and its reply
-through two `Connection`s over `duplex()` (`datagram@2`; params and result both
-<bytes> long), with the framing and state in TypeScript or on the core.
-`-jsonrpc-roundtrip-<bytes>` is the same over `JsonRpcConnectionFraming`, the
+through two `Connection`s over `duplex()` (`comline.call@2`; params and result both
+<bytes> long), with the envelope and state in TypeScript or on the core.
+`-jsonrpc-roundtrip-<bytes>` is the same over `JsonRpcConnectionEnvelope`, the
 params and result a JSON string <bytes> long.
 
 ## Shared benchmarks
@@ -37,23 +37,23 @@ params and result a JSON string <bytes> long.
 definitions vendored in `test/conformance/benches/` (ComlineProject/specification's
 `benches/`, pinned by `SPEC_REV`), under their ids:
 `format/<encode|decode>/<shape>/<format>`,
-`framing/<encode|decode>/<framing>/<size>`, `handshake/<encode|decode|check>`
+`envelope/<encode|decode>/<envelope>/<size>`, `handshake/<encode|decode|check>`
 and `connection/step`. Each measures what generated code runs (a codec with
-the shape's `Layout`, a framing, `HandshakeFrame`), with values and bytes
+the shape's `Layout`, a envelope, `HandshakeFrame`), with values and bytes
 built outside the iteration, and follows the definitions' README on what's
 inside the measured region. `connection/step` is the connection's own work,
 sans I/O, as Rust measures it: the params encoded, the call framed and
 recorded as waiting, the reply frame decoded and matched to it. No transport
 and no promise handoff, which the definition leaves out; the TypeScript
 runtime has no sans-I/O connection state, so the workload runs
-`Connection`'s TypeScript path step for step (codec, `Datagram2Framing`, the
-waiting map). Beyond the definition, its framing writes a new array per frame
-where Rust's writes into a reused buffer. `framing/decode/jsonrpc@1/*` runs
-`JsonRpcFraming.decodeResponse`, which parses the whole frame into a JSON
+`Connection`'s TypeScript path step for step (codec, `Call2Envelope`, the
+waiting map). Beyond the definition, its envelope writes a new array per frame
+where Rust's writes into a reused buffer. `envelope/decode/jsonrpc@1/*` runs
+`JsonRpcEnvelope.decodeResponse`, which parses the whole frame into a JSON
 tree, `result` included, where the definition (and Rust) only checks
 `result` is well formed and passes on its text: that extra work is the
 runtime's, and shows in its number. Left out: `msgpack@1` (not shipped) and
-`comline2/*` (the `comline@2` hello runs on the wasm core).
+`handshake2/*` (the `comline.handshake@2` hello runs on the wasm core).
 `node bench/shared.mjs` lists the ids, each with its measured and warm-up
 iterations for each tier (fewer for the heaviest; a long warm-up with the
 optimizing tier on, so TurboFan has compiled the work before the region).
@@ -63,7 +63,7 @@ bench format 2:
 
 ```json
 {"format": 2, "runtime": "typescript", "commit": "<sha>", "toolchain": "node v22.x.y",
- "benches": {"format/encode/nested/packed@1": {
+ "benches": {"format/encode/nested/comline.packed@1": {
    "instructions":     {"value": 12345, "spread": 0.002},
    "instructions-opt": {"value": 2345,  "spread": 0.004}}}}
 ```

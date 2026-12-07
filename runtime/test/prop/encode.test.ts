@@ -31,7 +31,7 @@ function sameJson(a: Uint8Array, b: Uint8Array): boolean {
 }
 
 withReference("encode: TypeScript writes what the reference writes", (reference) => {
-  test("packed@1 and json@1 encodings equal the reference's", async () => {
+  test("comline.packed@1 and json@1 encodings equal the reference's", async () => {
     await fc.assert(
       fc.asyncProperty(typedArb, async ({ type, value }) => {
         const [check, ...wanted] = await reference().ask([

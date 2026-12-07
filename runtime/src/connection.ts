@@ -6,27 +6,27 @@ import type {
   Call,
   CallOptions,
   Codec,
-  ConnectionFraming,
+  ConnectionEnvelope,
   ConnectionId,
   DecodedRequest,
   Dispatch,
-  Envelope,
+  Outcome,
   Peer,
 } from "./contract.js";
 import { Extensions, Reply, RuntimeError, resolveKind } from "./contract.js";
-import type { Negotiated } from "./comline2.js";
-import { ComlineHandshake, type Handshake } from "./handshake.js";
+import type { Negotiated } from "./handshake2.js";
+import { Handshake1, type Handshake } from "./handshake.js";
 import type { Transport } from "./transport.js";
-import { Datagram2Framing } from "./framing/datagram2.js";
-import { Datagram3Framing } from "./framing/datagram3.js";
-import { JsonRpcConnectionFraming } from "./framing/jsonrpc.js";
+import { Call2Envelope } from "./envelope/call2.js";
+import { Call3Envelope } from "./envelope/call3.js";
+import { JsonRpcConnectionEnvelope } from "./envelope/jsonrpc.js";
 import { currentCore, loadedCore, type Core } from "./core/core.js";
 import { Wire, release, type Encoded } from "./core/wire.js";
 
 let nextConnectionId = 0;
 
 interface Waiting {
-  resolve(envelope: Envelope): void;
+  resolve(outcome: Outcome): void;
   reject(error: unknown): void;
 }
 
@@ -34,7 +34,7 @@ interface Waiting {
  * One end of a connection: calls in both directions over one transport,
  * several protocols each under its number. Mirrors
  * `comline_runtime::connection::Connection`; needs a
- * {@link ConnectionFraming}, `datagram@2` by default.
+ * {@link ConnectionEnvelope}, `comline.call@2` by default.
  *
  * A read loop starts with the connection and runs until the transport
  * closes ({@link Connection.closed}). Replies go straight to the call waiting
@@ -44,10 +44,10 @@ interface Waiting {
  * nested request, which the handler can't finish without. The Rust driver
  * does the same: a waiting call serves whatever the peer sends.
  *
- * With one of the built-in framings (`Datagram2Framing`,
- * `JsonRpcConnectionFraming`), framing and connection state run on the
+ * With one of the built-in envelopes (`Call2Envelope`,
+ * `JsonRpcConnectionEnvelope`), envelope and connection state run on the
  * Comline core, which `connect` / `accept` load. A custom
- * {@link ConnectionFraming}, or a realm where the core can't load (a
+ * {@link ConnectionEnvelope}, or a realm where the core can't load (a
  * Content-Security-Policy without `wasm-unsafe-eval`, say), runs the same
  * logic in TypeScript, with the same behaviour.
  */
@@ -60,7 +60,7 @@ export class Connection implements Peer {
   private readonly providers = new Map<number, Dispatch>();
   /**
    * What the connection's handshake agreed, when it negotiated protocol by
-   * protocol (`comline@2`): what {@link provide} checks against.
+   * protocol (`comline.handshake@2`): what {@link provide} checks against.
    */
   private agreed: Negotiated | undefined;
   private readonly waiting = new Map<bigint, Waiting>();
@@ -75,16 +75,16 @@ export class Connection implements Peer {
   private closedBy: RuntimeError | undefined;
   /** Calls waiting for room in the core's waiting set (`ERR_BUSY`). */
   private readonly busy: (() => void)[] = [];
-  /** The framing and state on the core, or undefined to run them in TypeScript. */
+  /** The envelope and state on the core, or undefined to run them in TypeScript. */
   private readonly wire: Wire | undefined;
 
   private constructor(
     private readonly transport: Transport,
     readonly codec: Codec,
-    readonly framing: ConnectionFraming,
+    readonly envelope: ConnectionEnvelope,
     core: Core | undefined,
   ) {
-    const wire = core && builtIn(framing) ? Wire.open(core, framing.name) : undefined;
+    const wire = core && builtIn(envelope) ? Wire.open(core, envelope.name) : undefined;
     if (wire) wire.onPoison = () => this.shut(RuntimeError.poisoned());
     this.wire = wire;
     this.closed = this.readLoop();
@@ -94,38 +94,38 @@ export class Connection implements Peer {
   static unverified(
     transport: Transport,
     codec: Codec,
-    framing: ConnectionFraming = new Datagram2Framing(),
+    envelope: ConnectionEnvelope = new Call2Envelope(),
   ): Connection {
     // Synchronous, so it can't load the core: it runs on it once the realm has.
-    return new Connection(transport, codec, framing, currentCore());
+    return new Connection(transport, codec, envelope, currentCore());
   }
 
-  /** Dial: run `handshake`'s consumer side (`comline@1` unless given). */
+  /** Dial: run `handshake`'s consumer side (`comline.handshake@1` unless given). */
   static async connect(
     transport: Transport,
     codec: Codec,
     irHash: bigint,
-    framing: ConnectionFraming = new Datagram2Framing(),
-    handshake: Handshake = new ComlineHandshake(),
+    envelope: ConnectionEnvelope = new Call2Envelope(),
+    handshake: Handshake = new Handshake1(),
   ): Promise<Connection> {
-    const core = await coreFor(framing);
-    await handshake.initiate(transport, { irHash, wireFormat: codec.name, framing: framing.name });
-    const conn = new Connection(transport, codec, framing, core);
+    const core = await coreFor(envelope);
+    await handshake.initiate(transport, { irHash, wireFormat: codec.name, envelope: envelope.name });
+    const conn = new Connection(transport, codec, envelope, core);
     conn.agreed = handshake.agreed?.();
     return conn;
   }
 
-  /** Answer: run `handshake`'s provider side (`comline@1` unless given). */
+  /** Answer: run `handshake`'s provider side (`comline.handshake@1` unless given). */
   static async accept(
     transport: Transport,
     codec: Codec,
     irHash: bigint,
-    framing: ConnectionFraming = new Datagram2Framing(),
-    handshake: Handshake = new ComlineHandshake(),
+    envelope: ConnectionEnvelope = new Call2Envelope(),
+    handshake: Handshake = new Handshake1(),
   ): Promise<Connection> {
-    const core = await coreFor(framing);
-    await handshake.respond(transport, { irHash, wireFormat: codec.name, framing: framing.name });
-    const conn = new Connection(transport, codec, framing, core);
+    const core = await coreFor(envelope);
+    await handshake.respond(transport, { irHash, wireFormat: codec.name, envelope: envelope.name });
+    const conn = new Connection(transport, codec, envelope, core);
     conn.agreed = handshake.agreed?.();
     return conn;
   }
@@ -133,11 +133,11 @@ export class Connection implements Peer {
   /**
    * Provide `protocol` on this connection: the peer's requests to it go to `dispatcher`.
    *
-   * On a connection whose handshake ran `comline@2`, a protocol the handshake
+   * On a connection whose handshake ran `comline.handshake@2`, a protocol the handshake
    * didn't accept is refused with `RuntimeError("unavailable")`, and nothing is
    * registered: one this end's Hello didn't list (a Hello for a subset leaves
    * protocols out), or one the peer refused ({@link Negotiated.checkProvide}).
-   * A connection with no such handshake (`comline@1`, `none`, or
+   * A connection with no such handshake (`comline.handshake@1`, `none`, or
    * {@link Connection.unverified}) has nothing to check against and takes any
    * protocol.
    *
@@ -150,7 +150,7 @@ export class Connection implements Peer {
     this.providers.set(protocol, dispatcher);
   }
 
-  call(protocol: number, call: Call, params: unknown, options?: CallOptions): Promise<Envelope> {
+  call(protocol: number, call: Call, params: unknown, options?: CallOptions): Promise<Outcome> {
     return this.callFrom(protocol, call, params, options, false);
   }
 
@@ -163,7 +163,7 @@ export class Connection implements Peer {
       return;
     }
     const requestId = this.nextId++;
-    await this.transport.send(this.framing.encodeRequest(protocol, call, requestId, body, true));
+    await this.transport.send(this.envelope.encodeRequest(protocol, call, requestId, body, true));
   }
 
   /** Send `out`, then give its array back to the pool: the transport is done with it. */
@@ -215,12 +215,12 @@ export class Connection implements Peer {
     params: unknown,
     options: CallOptions | undefined,
     fromHandler: boolean,
-  ): Promise<Envelope> {
+  ): Promise<Outcome> {
     if (!this.open) throw this.gone();
     const wire = this.wire;
     let requestId: bigint | undefined;
     let waiter!: Waiting;
-    const reply = new Promise<Envelope>((resolve, reject) => {
+    const reply = new Promise<Outcome>((resolve, reject) => {
       waiter = { resolve, reject };
     });
     const cancelled = { now: false };
@@ -252,7 +252,7 @@ export class Connection implements Peer {
       } else {
         requestId = this.nextId++;
         this.waiting.set(requestId, waiter);
-        await this.transport.send(this.framing.encodeRequest(protocol, call, requestId, body));
+        await this.transport.send(this.envelope.encodeRequest(protocol, call, requestId, body));
       }
       return await (timedOut ? Promise.race([reply, timedOut]) : reply);
     } finally {
@@ -286,16 +286,16 @@ export class Connection implements Peer {
       if (!this.open) break; // the core trapped
       let decoded;
       try {
-        decoded = this.wire ? this.wire.feed(frame) : this.framing.decode(frame);
+        decoded = this.wire ? this.wire.feed(frame) : this.envelope.decode(frame);
       } catch (e) {
-        this.shut(e instanceof RuntimeError ? e : RuntimeError.framing());
+        this.shut(e instanceof RuntimeError ? e : RuntimeError.envelope());
         break;
       }
       if (decoded === "stale") continue; // a reply to a call that timed out
       if (!decoded) {
         // The peer says it couldn't read a request, which fails the waiting
         // calls as what it is. Otherwise a malformed frame: the two disagree.
-        if (this.framing.isPeerRefusal?.(frame)) this.shut(RuntimeError.peerRefused());
+        if (this.envelope.isPeerRefusal?.(frame)) this.shut(RuntimeError.peerRefused());
         break;
       }
       if (decoded.kind === "reply") {
@@ -303,7 +303,7 @@ export class Connection implements Peer {
         const waiting = this.waiting.get(decoded.requestId);
         if (waiting) {
           this.waiting.delete(decoded.requestId);
-          waiting.resolve(decoded.envelope);
+          waiting.resolve(decoded.outcome);
           if (this.wire) this.wakeBusy();
         }
         continue;
@@ -361,18 +361,18 @@ export class Connection implements Peer {
       }
     }
 
-    const outcome = reply.outcome;
-    if (oneWay || outcome.kind === "none" || !this.open) return;
-    const envelope: Envelope =
-      outcome.kind === "ok"
+    const settled = reply.outcome;
+    if (oneWay || settled.kind === "none" || !this.open) return;
+    const outcome: Outcome =
+      settled.kind === "ok"
         ? { ok: reply.body }
-        : outcome.kind === "err"
-          ? { err: { id: outcome.id, body: reply.body } }
+        : settled.kind === "err"
+          ? { err: { id: settled.id, body: reply.body } }
           : { fault: true };
     try {
       const number = found?.protocol ?? protocol ?? 0;
-      if (this.wire) await this.sendFrame(this.wire.encodeReply(number, request.requestId, envelope));
-      else await this.transport.send(this.framing.encodeReply(number, request.requestId, envelope));
+      if (this.wire) await this.sendFrame(this.wire.encodeReply(number, request.requestId, outcome));
+      else await this.transport.send(this.envelope.encodeReply(number, request.requestId, outcome));
     } catch {
       // The transport closed; the read loop ends the connection.
     }
@@ -380,7 +380,7 @@ export class Connection implements Peer {
 
   /**
    * The provider a request is for and its call's index there: by protocol
-   * number, or, when the framing names only the call, the protocol that has a
+   * number, or, when the envelope names only the call, the protocol that has a
    * call by that name.
    */
   private find(
@@ -413,18 +413,18 @@ export class Connection implements Peer {
   }
 }
 
-/** Whether `framing` is one of the built-in framings, unchanged, which the core carries. */
-function builtIn(framing: ConnectionFraming): boolean {
-  const ctor = framing.constructor;
-  return ctor === Datagram2Framing || ctor === Datagram3Framing || ctor === JsonRpcConnectionFraming;
+/** Whether `envelope` is one of the built-in envelopes, unchanged, which the core carries. */
+function builtIn(envelope: ConnectionEnvelope): boolean {
+  const ctor = envelope.constructor;
+  return ctor === Call2Envelope || ctor === Call3Envelope || ctor === JsonRpcConnectionEnvelope;
 }
 
 /**
- * The core, loaded, if `framing` runs on it; undefined (the TypeScript) if
+ * The core, loaded, if `envelope` runs on it; undefined (the TypeScript) if
  * it doesn't, or the core can't load here.
  */
-async function coreFor(framing: ConnectionFraming): Promise<Core | undefined> {
-  if (!builtIn(framing)) return undefined;
+async function coreFor(envelope: ConnectionEnvelope): Promise<Core | undefined> {
+  if (!builtIn(envelope)) return undefined;
   try {
     return await loadedCore();
   } catch {

@@ -14,7 +14,7 @@ import { RuntimeError, type RuntimeErrorKind } from "../contract.js";
 import { discardCore, loadCore } from "./load.js";
 import type { Wire } from "./wire.js";
 
-/** The `comline@1` frame's length (`HANDSHAKE_LEN`). */
+/** The `comline.handshake@1` frame's length (`HANDSHAKE_LEN`). */
 const HANDSHAKE_LEN = 31;
 
 /**
@@ -25,9 +25,9 @@ const HANDSHAKE_LEN = 31;
  */
 export function statusError(status: number, kind: RuntimeErrorKind): RuntimeError {
   switch (status) {
-    case Status.ERR_FRAMING:
-    case Status.ERR_UNKNOWN_FRAMING:
-      return RuntimeError.framing();
+    case Status.ERR_ENVELOPE:
+    case Status.ERR_UNKNOWN_ENVELOPE:
+      return RuntimeError.envelope();
     case Status.ERR_PEER_REFUSED:
       return RuntimeError.peerRefused();
     case Status.ERR_HANDSHAKE:
@@ -85,7 +85,7 @@ export class Core {
   /** `comline_connection_new`. */
   connectionNew(config: Config): AbiConnection {
     const { status, connection } = this.#lib.connectionNew(config);
-    this.#ok(status, "framing");
+    this.#ok(status, "envelope");
     return connection!;
   }
 
@@ -93,7 +93,7 @@ export class Core {
   methodNameUnescape(spelled: Uint8Array): Uint8Array {
     // Unescaping never lengthens a name.
     const { status, bytes } = this.#lib.methodNameUnescape(spelled, spelled.length);
-    this.#ok(status, "framing");
+    this.#ok(status, "envelope");
     return bytes!;
   }
 
@@ -104,17 +104,17 @@ export class Core {
     return hash as bigint;
   }
 
-  /** `comline_handshake_encode`: our 31-byte `comline@1` frame. */
+  /** `comline_handshake_encode`: our 31-byte `comline.handshake@1` frame. */
   handshakeEncode(
     irHash: bigint,
     wireFormat: string,
-    framing: string,
+    envelope: string,
     capabilities: number | undefined,
   ): Uint8Array {
     const { status, bytes } = this.#lib.handshakeEncode(
       irHash,
       wireFormat,
-      framing,
+      envelope,
       (capabilities ?? 0) >>> 0,
       HANDSHAKE_LEN,
     );
@@ -124,7 +124,7 @@ export class Core {
 
   /**
    * `comline_handshake_check`: throws `RuntimeError("handshake")` unless
-   * `peer` is a `comline@1` frame naming the same schema, format and framing
+   * `peer` is a `comline.handshake@1` frame naming the same schema, format and envelope
    * as `ours` (capability bits may differ).
    */
   handshakeCheck(ours: Uint8Array, peer: Uint8Array): void {

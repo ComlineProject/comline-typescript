@@ -16,8 +16,8 @@
 import {
     Connection,
     JsonCodec,
-    JsonRpcConnectionFraming,
-    Comline2Handshake,
+    JsonRpcConnectionEnvelope,
+    Handshake2,
     Negotiated,
     buildHello,
     providedEntries,
@@ -33,7 +33,7 @@ import { CONNECTION_IR_HASH } from "./wire.js";
 export { CONNECTION_IR_HASH, Format } from "./wire.js";
 
 /**
- * This package's `comline@2` Hello up to its list of protocols: version 0.1.0 of package
+ * This package's `comline.handshake@2` Hello up to its list of protocols: version 0.1.0 of package
  * `0123456789abcdef0123456789abcdef`, as its history records it. {@link buildHello} adds the protocols an end
  * provides and calls.
  *
@@ -50,12 +50,12 @@ export const HELLO_HEADER = new Uint8Array([
 ]);
 
 /**
- * The `comline@2` handshake of an end that provides `provided` and calls `called`, with their
+ * The `comline.handshake@2` handshake of an end that provides `provided` and calls `called`, with their
  * Hello ({@link HELLO_HEADER}, then those protocols) and the parameters the package states.
  * @internal
  */
-export function handshake(provided: readonly ProtocolEntry[], called: readonly ProtocolEntry[]): Comline2Handshake {
-    return new Comline2Handshake(buildHello(HELLO_HEADER, provided, called), {
+export function handshake(provided: readonly ProtocolEntry[], called: readonly ProtocolEntry[]): Handshake2 {
+    return new Handshake2(buildHello(HELLO_HEADER, provided, called), {
         scope: "protocol",
         newerConsumer: "degrade",
         sameVersionDiffers: "refuse",
@@ -66,7 +66,7 @@ export function handshake(provided: readonly ProtocolEntry[], called: readonly P
 /** The package's protocols on the connection, by wire number. */
 const PROTOCOLS = new Map<number, string>([[0, "api::Chat"], [1, "api::Events"]]);
 
-/** What the connection's `comline@2` handshake agreed, if `accept` / `connect` opened it. */
+/** What the connection's `comline.handshake@2` handshake agreed, if `accept` / `connect` opened it. */
 export function negotiated(conn: Peer): Negotiated | undefined {
     return conn.extensions.get(Negotiated);
 }
@@ -154,7 +154,7 @@ export function provideClientServices(conn: Connection, services: ClientServices
 */
 export async function accept(transport: Transport, services: Services): Promise<Connection> {
     const agreed = handshake(providedEntries(SERVICES_HELLO, services), Object.values(CLIENT_SERVICES_HELLO));
-    const conn = await Connection.accept(transport, new JsonCodec(), CONNECTION_IR_HASH, new JsonRpcConnectionFraming(), agreed);
+    const conn = await Connection.accept(transport, new JsonCodec(), CONNECTION_IR_HASH, new JsonRpcConnectionEnvelope(), agreed);
     conn.extensions.set(agreed.negotiated!);
     provideServices(conn, services);
     return conn;
@@ -172,7 +172,7 @@ export async function serve(transport: Transport, services: Services): Promise<v
 */
 export async function connect(transport: Transport, services: ClientServices = {}): Promise<Connection> {
     const agreed = handshake(providedEntries(CLIENT_SERVICES_HELLO, services), Object.values(SERVICES_HELLO));
-    const conn = await Connection.connect(transport, new JsonCodec(), CONNECTION_IR_HASH, new JsonRpcConnectionFraming(), agreed);
+    const conn = await Connection.connect(transport, new JsonCodec(), CONNECTION_IR_HASH, new JsonRpcConnectionEnvelope(), agreed);
     conn.extensions.set(agreed.negotiated!);
     provideClientServices(conn, services);
     return conn;

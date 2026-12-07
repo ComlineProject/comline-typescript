@@ -10,30 +10,30 @@
  */
 
 import {
-  DatagramFraming,
-  Datagram2Framing,
-  Datagram3Framing,
-  FRAMING_DATAGRAM2,
-  FRAMING_DATAGRAM3,
+  Call1Envelope,
+  Call2Envelope,
+  Call3Envelope,
+  ENVELOPE_CALL2,
+  ENVELOPE_CALL3,
   FORMAT_JSON,
   FORMAT_PACKED,
-  FRAMING_DATAGRAM,
-  FRAMING_JSONRPC,
+  ENVELOPE_CALL1,
+  ENVELOPE_JSONRPC,
   HandshakeFrame,
   JsonCodec,
-  JsonRpcConnectionFraming,
-  JsonRpcFraming,
+  JsonRpcConnectionEnvelope,
+  JsonRpcEnvelope,
   RuntimeError,
   PackedCodec,
   call,
-  decodeEnvelope,
-  encodeEnvelopeErr,
-  encodeEnvelopeFault,
-  encodeEnvelopeOk,
+  decodeOutcome,
+  encodeOutcomeErr,
+  encodeOutcomeFault,
+  encodeOutcomeOk,
   nameHash,
   type DecodedRequest,
+  type Outcome,
   type Envelope,
-  type Framing,
 } from "../src/index.js";
 import { jsonEqual, parseJson } from "../src/json.js";
 import { fromJs, layoutOf, layoutOfType, toJs, type CaseType as Type, type Json } from "./values.js";
@@ -44,7 +44,7 @@ export interface Case {
     | "name_hash"
     | "handshake"
     | "handshake_check"
-    | "envelope"
+    | "outcome"
     | "request"
     | "response"
     | "peer_refusal"
@@ -134,9 +134,9 @@ function msgpackOf(value: Json): Uint8Array {
 }
 
 /**
- * A request's params. A framing carries them as bytes, so all a case needs of
+ * A request's params. A envelope carries them as bytes, so all a case needs of
  * them is those bytes, in a format this runtime doesn't ship too (MessagePack),
- * or in a shape a {@link Layout} can't state (a `packed@1` array of mixed types).
+ * or in a shape a {@link Layout} can't state (a `comline.packed@1` array of mixed types).
  */
 function requestParams(format: string, value: Json): Uint8Array {
   if (format === FORMAT_MSGPACK) return msgpackOf(value);
@@ -147,19 +147,19 @@ function requestParams(format: string, value: Json): Uint8Array {
   return encodeValue(format, value);
 }
 
-/** A framing whose frames carry a protocol number. */
-function connectionFraming(name: string): Datagram2Framing | Datagram3Framing {
-  return name === FRAMING_DATAGRAM3 ? new Datagram3Framing() : new Datagram2Framing();
+/** A envelope whose frames carry a protocol number. */
+function connectionEnvelope(name: string): Call2Envelope | Call3Envelope {
+  return name === ENVELOPE_CALL3 ? new Call3Envelope() : new Call2Envelope();
 }
 
-function framingOf(name: string): Framing {
+function envelopeOf(name: string): Envelope {
   switch (name) {
-    case FRAMING_DATAGRAM:
-      return new DatagramFraming();
-    case FRAMING_JSONRPC:
-      return new JsonRpcFraming();
+    case ENVELOPE_CALL1:
+      return new Call1Envelope();
+    case ENVELOPE_JSONRPC:
+      return new JsonRpcEnvelope();
     default:
-      throw new NotImplemented(`framing \`${name}\``);
+      throw new NotImplemented(`envelope \`${name}\``);
   }
 }
 
@@ -171,17 +171,17 @@ type Reply =
 function encodeReply(reply: Reply): Uint8Array {
   switch (reply.kind) {
     case "ok":
-      return encodeEnvelopeOk(unhex(reply.payload));
+      return encodeOutcomeOk(unhex(reply.payload));
     case "err":
-      return encodeEnvelopeErr(reply.id, unhex(reply.body));
+      return encodeOutcomeErr(reply.id, unhex(reply.body));
     case "fault":
-      return encodeEnvelopeFault();
+      return encodeOutcomeFault();
   }
 }
 
-function replyOf(envelope: Envelope): Reply {
-  if ("ok" in envelope) return { kind: "ok", payload: hex(envelope.ok) };
-  if ("err" in envelope) return { kind: "err", id: envelope.err.id, body: hex(envelope.err.body) };
+function replyOf(outcome: Outcome): Reply {
+  if ("ok" in outcome) return { kind: "ok", payload: hex(outcome.ok) };
+  if ("err" in outcome) return { kind: "err", id: outcome.err.id, body: hex(outcome.err.body) };
   return { kind: "fault" };
 }
 
@@ -197,25 +197,25 @@ export function encode(c: Case): Uint8Array {
       return new HandshakeFrame({
         irHash: BigInt(i.ir_hash as string),
         wireFormat: i.wire_format as string,
-        framing: i.framing as string,
+        envelope: i.envelope as string,
         capabilities: i.capabilities as number,
       }).encode();
     case "handshake_check":
       throw new Error("`handshake_check` cases are decode only");
-    case "envelope":
+    case "outcome":
       return encodeReply(i as unknown as Reply);
     case "request":
-      if (i.framing === FRAMING_DATAGRAM2 || i.framing === FRAMING_DATAGRAM3) {
-        return connectionFraming(i.framing).encodeRequest(
+      if (i.envelope === ENVELOPE_CALL2 || i.envelope === ENVELOPE_CALL3) {
+        return connectionEnvelope(i.envelope).encodeRequest(
           i.protocol as number,
           call(i.call_id as number, i.method as string),
           BigInt(i.request_id as string),
           requestParams(i.format as string, i.params as Json),
         );
       }
-      if (i.one_way === true && i.framing === FRAMING_JSONRPC) {
+      if (i.one_way === true && i.envelope === ENVELOPE_JSONRPC) {
         // Only a connection sends one-way calls, as notifications.
-        return new JsonRpcConnectionFraming().encodeRequest(
+        return new JsonRpcConnectionEnvelope().encodeRequest(
           0,
           call(i.call_id as number, i.method as string),
           BigInt(i.request_id as string),
@@ -223,7 +223,7 @@ export function encode(c: Case): Uint8Array {
           true,
         );
       }
-      return framingOf(i.framing as string).encodeRequest(
+      return envelopeOf(i.envelope as string).encodeRequest(
         call(i.call_id as number, i.method as string),
         BigInt(i.request_id as string),
         requestParams(i.format as string, i.params as Json),
@@ -231,14 +231,14 @@ export function encode(c: Case): Uint8Array {
     case "response": {
       const id = BigInt(i.request_id as string);
       const reply = i as unknown as Reply;
-      if (i.framing === FRAMING_DATAGRAM2 || i.framing === FRAMING_DATAGRAM3) {
-        return connectionFraming(i.framing).encodeReply(
+      if (i.envelope === ENVELOPE_CALL2 || i.envelope === ENVELOPE_CALL3) {
+        return connectionEnvelope(i.envelope).encodeReply(
           i.protocol as number,
           id,
-          decodeEnvelope(encodeReply(reply))!,
+          decodeOutcome(encodeReply(reply))!,
         );
       }
-      const f = framingOf(i.framing as string);
+      const f = envelopeOf(i.envelope as string);
       switch (reply.kind) {
         case "ok":
           return f.encodeResponseOk(id, unhex(reply.payload));
@@ -255,7 +255,7 @@ export function encode(c: Case): Uint8Array {
       throw new Error("`decode` cases are decode only");
     case "stream_prefix":
     case "stream_split":
-      throw new NotImplemented("stream framing");
+      throw new NotImplemented("stream envelope");
     default:
       // An op this harness doesn't know isn't one it can encode.
       throw new NotImplemented(`op \`${c.op}\``);
@@ -276,19 +276,19 @@ export function decode(c: Case, bytes: Uint8Array): unknown {
       return {
         ir_hash: h.irHash.toString(),
         wire_format: named(h.wireFormat, i.wire_format),
-        framing: named(h.framing, i.framing),
+        envelope: named(h.envelope, i.envelope),
         capabilities: h.capabilities,
       };
     }
     case "handshake_check": {
       // Our end is the input; `bytes` are the peer's frame. Accepted when the
-      // fingerprint, format and framing agree (capabilities may differ).
+      // fingerprint, format and envelope agree (capabilities may differ).
       const peer = HandshakeFrame.decode(bytes);
       if (!peer) return undefined;
       const ours = new HandshakeFrame({
         irHash: BigInt(i.ir_hash as string),
         wireFormat: i.wire_format as string,
-        framing: i.framing as string,
+        envelope: i.envelope as string,
         capabilities: i.capabilities as number,
       });
       try {
@@ -299,19 +299,19 @@ export function decode(c: Case, bytes: Uint8Array): unknown {
       }
       return i;
     }
-    case "envelope": {
-      const e = decodeEnvelope(bytes);
+    case "outcome": {
+      const e = decodeOutcome(bytes);
       return e && replyOf(e);
     }
     case "request": {
-      if (i.framing === FRAMING_DATAGRAM2 || i.framing === FRAMING_DATAGRAM3) {
-        const frame = connectionFraming(i.framing).decode(bytes);
+      if (i.envelope === ENVELOPE_CALL2 || i.envelope === ENVELOPE_CALL3) {
+        const frame = connectionEnvelope(i.envelope).decode(bytes);
         if (frame?.kind !== "request") return undefined;
         if (c.expect === "reject") return frame;
         const r = frame.request;
         const params = requestParams(i.format as string, i.params as Json);
         return {
-          framing: i.framing,
+          envelope: i.envelope,
           protocol: frame.protocol,
           call_id: "id" in r.call ? r.call.id : i.call_id,
           method: i.method,
@@ -324,19 +324,19 @@ export function decode(c: Case, bytes: Uint8Array): unknown {
       // the frame wanted a reply.
       let r: DecodedRequest | undefined;
       let oneWay = false;
-      if (i.one_way === true && i.framing === FRAMING_JSONRPC) {
-        const frame = new JsonRpcConnectionFraming().decode(bytes);
+      if (i.one_way === true && i.envelope === ENVELOPE_JSONRPC) {
+        const frame = new JsonRpcConnectionEnvelope().decode(bytes);
         if (frame?.kind === "request") {
           r = frame.request;
           oneWay = frame.oneWay;
         }
       } else {
-        r = framingOf(i.framing as string).decodeRequest(bytes);
+        r = envelopeOf(i.envelope as string).decodeRequest(bytes);
       }
       if (!r || c.expect === "reject") return r;
       const params = requestParams(i.format as string, i.params as Json);
       return {
-        framing: i.framing,
+        envelope: i.envelope,
         call_id: "id" in r.call ? r.call.id : i.call_id,
         method: "name" in r.call ? r.call.name : i.method,
         request_id: r.requestId.toString(),
@@ -348,19 +348,19 @@ export function decode(c: Case, bytes: Uint8Array): unknown {
       };
     }
     case "response": {
-      let r: { requestId: bigint; envelope: Envelope } | undefined;
+      let r: { requestId: bigint; outcome: Outcome } | undefined;
       let protocol: number | undefined;
-      if (i.framing === FRAMING_DATAGRAM2 || i.framing === FRAMING_DATAGRAM3) {
-        const frame = connectionFraming(i.framing).decode(bytes);
+      if (i.envelope === ENVELOPE_CALL2 || i.envelope === ENVELOPE_CALL3) {
+        const frame = connectionEnvelope(i.envelope).decode(bytes);
         if (frame?.kind === "reply") {
           r = frame;
           protocol = frame.protocol;
         }
       } else {
-        r = framingOf(i.framing as string).decodeResponse(bytes);
+        r = envelopeOf(i.envelope as string).decodeResponse(bytes);
       }
       if (!r) return undefined;
-      const reply = replyOf(r.envelope);
+      const reply = replyOf(r.outcome);
       // A payload or body stands for the stated one when it matches it.
       if (reply.kind === "ok" && matches(c, unhex(reply.payload), i.payload as string)) {
         reply.payload = i.payload as string;
@@ -369,7 +369,7 @@ export function decode(c: Case, bytes: Uint8Array): unknown {
         reply.body = i.body as string;
       }
       return {
-        framing: i.framing,
+        envelope: i.envelope,
         ...(protocol === undefined ? {} : { protocol }),
         request_id: r.requestId.toString(),
         ...reply,
@@ -394,12 +394,12 @@ export function decode(c: Case, bytes: Uint8Array): unknown {
       return { format: i.format, type: i.type, value: fromJs(i.type as Type, parsed) };
     }
     case "peer_refusal": {
-      const framing = framingOf(i.framing as string);
-      return framing.isPeerRefusal?.(bytes) ? c.input : undefined;
+      const envelope = envelopeOf(i.envelope as string);
+      return envelope.isPeerRefusal?.(bytes) ? c.input : undefined;
     }
     case "stream_prefix":
     case "stream_split":
-      throw new NotImplemented("stream framing");
+      throw new NotImplemented("stream envelope");
     default:
       // An op this harness doesn't know isn't a refusal: returning
       // `undefined` would pass every `reject` case of it unchecked.

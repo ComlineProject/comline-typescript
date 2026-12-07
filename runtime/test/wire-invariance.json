@@ -1,5 +1,5 @@
 {
-  "acme-encodings.ts": {
+  "acme-wire.ts": {
     "files": {},
     "connectionIrHash": [],
     "hello": [],
@@ -160,7 +160,7 @@
   "collisions/": {
     "files": {
       "collisions/shapes.ts": {
-        "irHash": "0xc476eda7b5c9fc5a",
+        "irHash": "0x1a375191ddfdafae",
         "protocolNumbers": [
           0,
           0
@@ -217,114 +217,9 @@
       }
     },
     "connectionIrHash": [
-      "0xf03ede24e22967c9"
+      "0x30d267321fc4c3b3"
     ],
     "hello": [],
-    "format": [
-      "PackedCodec"
-    ]
-  },
-  "comline2/alien/": {
-    "files": {
-      "comline2/alien/chat.ts": {
-        "irHash": "0xfdf2eedae517a5a0",
-        "protocolNumbers": [
-          0,
-          0
-        ],
-        "callTables": {
-          "CHAT_CALLS": [
-            "hello",
-            "shout"
-          ]
-        },
-        "callsWritten": [
-          "0 hello",
-          "1 shout"
-        ],
-        "callsTaken": [
-          0,
-          1
-        ]
-      }
-    },
-    "connectionIrHash": [
-      "0xfdf2eedae517a5a0"
-    ],
-    "hello": [
-      "434f020100fedcba9876543210fedcba987654321000010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10100000100aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa020001"
-    ],
-    "format": [
-      "PackedCodec"
-    ]
-  },
-  "comline2/new/": {
-    "files": {
-      "comline2/new/chat.ts": {
-        "irHash": "0x673441a3a9219508",
-        "protocolNumbers": [
-          0,
-          0
-        ],
-        "callTables": {
-          "CHAT_CALLS": [
-            "shout",
-            "whisper",
-            "hello"
-          ]
-        },
-        "callsWritten": [
-          "1 shout",
-          "2 whisper",
-          "0 hello"
-        ],
-        "callsTaken": [
-          1,
-          2,
-          0
-        ]
-      }
-    },
-    "connectionIrHash": [
-      "0x673441a3a9219508"
-    ],
-    "hello": [
-      "434f0201000123456789abcdef0123456789abcdef00020000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10100000100bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb03000102"
-    ],
-    "format": [
-      "PackedCodec"
-    ]
-  },
-  "comline2/old/": {
-    "files": {
-      "comline2/old/chat.ts": {
-        "irHash": "0xfdf2eedae517a5a0",
-        "protocolNumbers": [
-          0,
-          0
-        ],
-        "callTables": {
-          "CHAT_CALLS": [
-            "hello",
-            "shout"
-          ]
-        },
-        "callsWritten": [
-          "0 hello",
-          "1 shout"
-        ],
-        "callsTaken": [
-          0,
-          1
-        ]
-      }
-    },
-    "connectionIrHash": [
-      "0xfdf2eedae517a5a0"
-    ],
-    "hello": [
-      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10100000100aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa020001"
-    ],
     "format": [
       "PackedCodec"
     ]
@@ -402,6 +297,111 @@
     ],
     "hello": [
       "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c101000001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0100"
+    ],
+    "format": [
+      "PackedCodec"
+    ]
+  },
+  "handshake2/alien/": {
+    "files": {
+      "handshake2/alien/chat.ts": {
+        "irHash": "0xfdf2eedae517a5a0",
+        "protocolNumbers": [
+          0,
+          0
+        ],
+        "callTables": {
+          "CHAT_CALLS": [
+            "hello",
+            "shout"
+          ]
+        },
+        "callsWritten": [
+          "0 hello",
+          "1 shout"
+        ],
+        "callsTaken": [
+          0,
+          1
+        ]
+      }
+    },
+    "connectionIrHash": [
+      "0xfdf2eedae517a5a0"
+    ],
+    "hello": [
+      "434f020100fedcba9876543210fedcba987654321000010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10100000100aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa020001"
+    ],
+    "format": [
+      "PackedCodec"
+    ]
+  },
+  "handshake2/new/": {
+    "files": {
+      "handshake2/new/chat.ts": {
+        "irHash": "0x673441a3a9219508",
+        "protocolNumbers": [
+          0,
+          0
+        ],
+        "callTables": {
+          "CHAT_CALLS": [
+            "shout",
+            "whisper",
+            "hello"
+          ]
+        },
+        "callsWritten": [
+          "1 shout",
+          "2 whisper",
+          "0 hello"
+        ],
+        "callsTaken": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    "connectionIrHash": [
+      "0x673441a3a9219508"
+    ],
+    "hello": [
+      "434f0201000123456789abcdef0123456789abcdef00020000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10100000100bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb03000102"
+    ],
+    "format": [
+      "PackedCodec"
+    ]
+  },
+  "handshake2/old/": {
+    "files": {
+      "handshake2/old/chat.ts": {
+        "irHash": "0xfdf2eedae517a5a0",
+        "protocolNumbers": [
+          0,
+          0
+        ],
+        "callTables": {
+          "CHAT_CALLS": [
+            "hello",
+            "shout"
+          ]
+        },
+        "callsWritten": [
+          "0 hello",
+          "1 shout"
+        ],
+        "callsTaken": [
+          0,
+          1
+        ]
+      }
+    },
+    "connectionIrHash": [
+      "0xfdf2eedae517a5a0"
+    ],
+    "hello": [
+      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10100000100aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa020001"
     ],
     "format": [
       "PackedCodec"

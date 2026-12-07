@@ -32,17 +32,17 @@ fn request(fx: &Fixture) -> GenerateRequest {
             language: "typescript".into(),
             version: comline_codegen_typescript::LANG_VERSION.into(),
         },
-        wire_format: "packed@1".into(),
+        wire_format: "comline.packed@1".into(),
         external_std: false,
         validate_on_decode: ValidateOnDecode::Off,
         async_api: false,
-        encodings: comline_codegen::encodings::official_for("typescript"),
+        wire: comline_codegen::wire::official_for("typescript"),
         facts: None,
         dependencies,
         provenance: Default::default(),
     };
     if facts::needed_in(&req) {
-        req.facts = Some(comline_conformance::facts_for(&own, "packed@1"));
+        req.facts = Some(comline_conformance::facts_for(&own, "comline.packed@1"));
     }
     req
 }

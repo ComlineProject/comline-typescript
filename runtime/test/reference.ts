@@ -25,7 +25,7 @@ export type Op =
   | "name_hash"
   | "handshake"
   | "handshake_check"
-  | "envelope"
+  | "outcome"
   | "request"
   | "response"
   | "encode"

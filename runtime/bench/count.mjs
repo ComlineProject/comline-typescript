@@ -20,8 +20,8 @@
 // caller's array itself, as `duplex()` would without its copy: the difference
 // is what the `Transport` contract's copy costs.
 // `{ts,wasm}-roundtrip-<bytes>` is one call and its reply, end to end through
-// two `Connection`s over `duplex()` (`datagram@2`, the params and the result
-// both <bytes> long, no codec work): `ts-` with the framing and state in
+// two `Connection`s over `duplex()` (`comline.call@2`, the params and the result
+// both <bytes> long, no codec work): `ts-` with the envelope and state in
 // TypeScript (the core never loaded), `wasm-` on the core.
 // `wasm-request-<bytes>-into` is `wasm-request-<bytes>` encoding into one
 // reused array (`encodeRequestInto`, comline-runtime PR #64) instead of a
@@ -29,7 +29,7 @@
 // (`npm run build`); the wasm ones load the wasm32 build of
 // `comline-runtime-ffi` and its JS glue from COMLINE_WASM and COMLINE_GLUE
 // (default: `bench/.core/`). `binding-handshake` is the handshake as
-// `ComlineHandshake` runs it: the runtime's binding (`src/core/core.ts`) over
+// `Handshake1` runs it: the runtime's binding (`src/core/core.ts`) over
 // the vendored `core/`.
 //
 // COMLINE_REGION is the path of the built `region.node`; without it the loop
@@ -65,8 +65,8 @@ try {
 async function ts() {
   const rt = await import("../dist/src/index.js");
   const hs = await import("../dist/src/handshake.js");
-  const framing = new rt.Datagram2Framing();
-  const facts = { irHash: 0x0123456789abcdefn, wireFormat: "packed@1", framing: "datagram@2" };
+  const envelope = new rt.Call2Envelope();
+  const facts = { irHash: 0x0123456789abcdefn, wireFormat: "comline.packed@1", envelope: "comline.call@2" };
   const ours = new hs.HandshakeFrame(facts);
   return {
     request: (n) => {
@@ -74,8 +74,8 @@ async function ts() {
       const call = { id: 0x0203 };
       let id = 0n;
       return () => {
-        const frame = framing.encodeRequest(5, call, id++, params);
-        const decoded = framing.decode(frame);
+        const frame = envelope.encodeRequest(5, call, id++, params);
+        const decoded = envelope.decode(frame);
         sink ^= decoded.request.params.length ^ frame.length;
       };
     },
@@ -103,7 +103,7 @@ async function ts() {
       };
     },
     "ts-name-hash": () => {
-      sink ^= Number(hs.nameHash("datagram@2") & 0xffn);
+      sink ^= Number(hs.nameHash("comline.call@2") & 0xffn);
     },
     "ts-handshake": () => {
       const bytes = new hs.HandshakeFrame(facts).encode();
@@ -122,13 +122,13 @@ async function wasm() {
   const lib = await glue.instantiate(readFileSync(wasmPath));
   const open = () => {
     const { status, connection } = lib.connectionNew({
-      framing: "datagram@2",
+      envelope: "comline.call@2",
       handshake: glue.Handshake.NONE,
     });
     if (status !== glue.Status.OK) throw new Error(`connectionNew: ${status}`);
     return connection;
   };
-  const ours = lib.handshakeEncode(0x0123456789abcdefn, "packed@1", "datagram@2", 0, 64).bytes;
+  const ours = lib.handshakeEncode(0x0123456789abcdefn, "comline.packed@1", "comline.call@2", 0, 64).bytes;
   return {
     request: (n) => {
       const params = body(n);
@@ -136,7 +136,7 @@ async function wasm() {
       const server = open();
       const cap = n + 64;
       // One-way, so no call waits and the state stays the same size; the
-      // `datagram@2` frame is the same bytes either way.
+      // `comline.call@2` frame is the same bytes either way.
       return () => {
         const out = client.encodeRequest(5, 0x0203, "", 0, params, cap);
         const fed = server.feed(out.bytes);
@@ -158,10 +158,10 @@ async function wasm() {
       };
     },
     "wasm-name-hash": () => {
-      sink ^= Number(lib.nameHash("datagram@2").hash & 0xffn);
+      sink ^= Number(lib.nameHash("comline.call@2").hash & 0xffn);
     },
     "wasm-handshake": () => {
-      const bytes = lib.handshakeEncode(0x0123456789abcdefn, "packed@1", "datagram@2", 0, 64).bytes;
+      const bytes = lib.handshakeEncode(0x0123456789abcdefn, "comline.packed@1", "comline.call@2", 0, 64).bytes;
       const checked = lib.handshakeCheck(ours, bytes);
       if (checked.status !== glue.Status.OK) throw new Error(`check: ${checked.status}`);
       sink ^= bytes.length;
@@ -172,10 +172,10 @@ async function wasm() {
 async function binding() {
   const { loadedCore } = await import("../dist/src/core/core.js");
   const core = await loadedCore();
-  const ours = core.handshakeEncode(0x0123456789abcdefn, "packed@1", "datagram@2", 0);
+  const ours = core.handshakeEncode(0x0123456789abcdefn, "comline.packed@1", "comline.call@2", 0);
   return {
     "binding-handshake": () => {
-      const bytes = core.handshakeEncode(0x0123456789abcdefn, "packed@1", "datagram@2", undefined);
+      const bytes = core.handshakeEncode(0x0123456789abcdefn, "comline.packed@1", "comline.call@2", undefined);
       core.handshakeCheck(ours, bytes);
       sink ^= bytes.length;
     },
@@ -187,9 +187,9 @@ async function roundtrip(n, onCore, json = false) {
   if (onCore) await (await import("../dist/src/core/core.js")).loadedCore();
   const raw = { name: "raw", encode: (v) => v, decode: (b) => b };
   const [a, b] = rt.duplex();
-  const framing = () => (json ? new rt.JsonRpcConnectionFraming() : new rt.Datagram2Framing());
-  const client = rt.Connection.unverified(a, raw, framing());
-  const server = rt.Connection.unverified(b, raw, framing());
+  const envelope = () => (json ? new rt.JsonRpcConnectionEnvelope() : new rt.Call2Envelope());
+  const client = rt.Connection.unverified(a, raw, envelope());
+  const server = rt.Connection.unverified(b, raw, envelope());
   if ((client.wire !== undefined) !== onCore) throw new Error("the connection isn't where the workload says");
   // JSON-RPC carries params and result as JSON: a string `n` bytes long, quotes included.
   const jsonBody = () => new TextEncoder().encode(`"${"a".repeat(n - 2)}"`);
@@ -205,8 +205,8 @@ async function roundtrip(n, onCore, json = false) {
   const params = json ? jsonBody() : body(n);
   const call = rt.call(0, "echo");
   let done = 0;
-  const got = (envelope) => {
-    sink ^= envelope.ok.length;
+  const got = (outcome) => {
+    sink ^= outcome.ok.length;
     done++;
   };
   return () => {
@@ -218,7 +218,7 @@ async function roundtrip(n, onCore, json = false) {
 }
 
 const trip = /^(ts|wasm)-(jsonrpc-)?roundtrip-(\d+)$/.exec(name);
-// A shared benchmark, by its id (`format/encode/nested/packed@1`): bench/shared.mjs.
+// A shared benchmark, by its id (`format/encode/nested/comline.packed@1`): bench/shared.mjs.
 const shared = name.includes("/")
   ? await (await import("./shared.mjs")).workload(name, (x) => (sink ^= x), () => runMicrotasks())
   : undefined;

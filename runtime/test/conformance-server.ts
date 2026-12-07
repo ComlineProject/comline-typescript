@@ -16,7 +16,7 @@
  * - it runs until stdin ends.
  */
 
-import { FORMAT_JSON, FORMAT_PACKED, FRAMING_DATAGRAM, FRAMING_DATAGRAM2, FRAMING_JSONRPC } from "../src/index.js";
+import { FORMAT_JSON, FORMAT_PACKED, ENVELOPE_CALL1, ENVELOPE_CALL2, ENVELOPE_JSONRPC } from "../src/index.js";
 import { NotImplemented, decode, encode, hex, unhex, type Case } from "./ops.js";
 import type { Json } from "./values.js";
 
@@ -28,7 +28,7 @@ const CORPUS_OPS = [
   "name_hash",
   "handshake",
   "handshake_check",
-  "envelope",
+  "outcome",
   "request",
   "response",
   "peer_refusal",
@@ -42,7 +42,7 @@ const ENCODE_ONLY = new Set(["name_hash", "encode"]);
 const DECODE_ONLY = new Set(["decode", "handshake_check", "peer_refusal"]);
 
 export const FORMATS = [FORMAT_JSON, FORMAT_PACKED];
-export const FRAMINGS = [FRAMING_DATAGRAM, FRAMING_DATAGRAM2, FRAMING_JSONRPC];
+export const ENVELOPES = [ENVELOPE_CALL1, ENVELOPE_CALL2, ENVELOPE_JSONRPC];
 
 type Reply = { [key: string]: Json | undefined };
 
@@ -70,7 +70,7 @@ function respond(request: { [key: string]: Json }): Reply {
         protocol: PROTOCOL,
         ops: [...CORPUS_OPS, "version"],
         formats: FORMATS,
-        framings: FRAMINGS,
+        envelopes: ENVELOPES,
       },
     };
   }
@@ -97,7 +97,7 @@ function respond(request: { [key: string]: Json }): Reply {
     op: op as Case["op"],
     input: input ?? {},
     bytes: given ?? "",
-    ...(input?.format === FORMAT_JSON || input?.framing === FRAMING_JSONRPC
+    ...(input?.format === FORMAT_JSON || input?.envelope === ENVELOPE_JSONRPC
       ? { compare: "json" as const }
       : {}),
     ...(op === "request" && input?.format === undefined ? { expect: "reject" as const } : {}),

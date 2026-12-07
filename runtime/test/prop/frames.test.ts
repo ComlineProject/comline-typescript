@@ -3,14 +3,14 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 /**
- * Frames: name hashes, the `comline@1` handshake, envelopes, and requests
- * and responses in every framing, on random inputs. This runtime encodes
+ * Frames: name hashes, the `comline.handshake@1` handshake, outcomes, and requests
+ * and responses in every envelope, on random inputs. This runtime encodes
  * each input to what `comline-reference` encodes it to, and on the valid
  * frame mutated (or on random bytes) both decode to the same input, or both
  * refuse. This runtime runs each op through `test/ops.ts`, as the vectors
  * do, and answers in the corpus's form.
  *
- * Both runtimes take bytes after a `fault` envelope's tag, and after the
+ * Both runtimes take bytes after a `fault` outcome's tag, and after the
  * handshake's 31 bytes, as part of a valid frame; they agree there, so it
  * isn't a divergence.
  */
@@ -36,10 +36,10 @@ const utf8 = new TextEncoder();
 /** JSON text, for what a JSON-RPC frame carries as a result or error data. */
 const jsonText = fc.json({ maxDepth: 2 }).map((t) => hex(utf8.encode(t)));
 const name = fc.oneof(
-  fc.constantFrom("json@1", "packed@1", "msgpack@1", "datagram@1", "datagram@2", "jsonrpc@1", "", "greet"),
+  fc.constantFrom("json@1", "comline.packed@1", "msgpack@1", "comline.call@1", "comline.call@2", "jsonrpc@1", "", "greet"),
   stringArb,
 );
-const FRAMINGS = ["datagram@1", "datagram@2", "jsonrpc@1"] as const;
+const ENVELOPES = ["comline.call@1", "comline.call@2", "jsonrpc@1"] as const;
 
 const hasF32 = (t: Type): boolean =>
   t === "f32" ||
@@ -69,44 +69,44 @@ const reply = (payload: fc.Arbitrary<string>): fc.Arbitrary<Input> =>
 const handshakeArb = fc.record({
   ir_hash: u64,
   wire_format: name,
-  framing: name,
+  envelope: name,
   capabilities: fc.integer({ min: 0, max: 0xffff_ffff }),
 });
 
 /** What JSON-RPC 2.0 has params be, which the reference holds its input to. */
 const structuredParams = (value: Json) => /^(\[|\{|null$)/.test(new TextDecoder().decode(encodeValue("json@1", value)));
 
-const requestArb = fc.constantFrom(...FRAMINGS).chain((framing) =>
+const requestArb = fc.constantFrom(...ENVELOPES).chain((envelope) =>
   fc
     .record({
       call_id: u16,
       method: fc.oneof(fc.constantFrom("greet", "chat.ChatClient/pushed"), stringArb),
       request_id: u64,
-      params: framing === "jsonrpc@1" ? paramsArb.filter(structuredParams) : paramsArb,
+      params: envelope === "jsonrpc@1" ? paramsArb.filter(structuredParams) : paramsArb,
       protocol: u16,
       one_way: fc.boolean(),
     })
     .map(({ protocol, one_way, ...r }): Input => ({
-      framing,
+      envelope,
       format: "json@1",
       ...r,
-      ...(framing === "datagram@2" ? { protocol } : {}),
+      ...(envelope === "comline.call@2" ? { protocol } : {}),
       // A one-way call is a connection's JSON-RPC notification, with no id.
-      ...(framing === "jsonrpc@1" && one_way ? { one_way: true, request_id: "0" } : {}),
+      ...(envelope === "jsonrpc@1" && one_way ? { one_way: true, request_id: "0" } : {}),
     })),
 );
 
-const responseArb = fc.constantFrom(...FRAMINGS).chain((framing) =>
+const responseArb = fc.constantFrom(...ENVELOPES).chain((envelope) =>
   fc
     .record({
       request_id: u64,
       protocol: u16,
-      reply: reply(framing === "jsonrpc@1" ? jsonText : fc.oneof(jsonText, bytesArb)),
+      reply: reply(envelope === "jsonrpc@1" ? jsonText : fc.oneof(jsonText, bytesArb)),
     })
     .map(({ request_id, protocol, reply }): Input => ({
-      framing,
+      envelope,
       request_id,
-      ...(framing === "datagram@2" ? { protocol } : {}),
+      ...(envelope === "comline.call@2" ? { protocol } : {}),
       ...reply,
     })),
 );
@@ -145,7 +145,7 @@ function sameJson(a: Uint8Array, b: Uint8Array): boolean {
 
 /**
  * Whether two frames are the same: byte for byte, except that JSON compares
- * as JSON, the whole frame in JSON-RPC and the params in a datagram request
+ * as JSON, the whole frame in JSON-RPC and the params in a `comline.call` request
  * (`0` and `0.0` are one number).
  */
 function sameFrame(c: Case, ours: Uint8Array, theirs: Uint8Array): boolean {
@@ -192,7 +192,7 @@ function compact(source: string): string {
  * the two write `0.0` differently.
  */
 function normalized(c: Case, decoded: unknown): unknown {
-  if (c.op === "response" && c.input?.framing === "jsonrpc@1") return withoutSpace(decoded);
+  if (c.op === "response" && c.input?.envelope === "jsonrpc@1") return withoutSpace(decoded);
   const params = (decoded as { params?: { undecoded?: unknown } } | undefined)?.params;
   const stated = c.input?.params;
   if (c.op !== "request" || typeof params?.undecoded !== "string" || stated === undefined) return decoded;
@@ -225,7 +225,7 @@ withReference("frames: TypeScript frames what the reference frames", (reference)
       op,
       input,
       bytes: "",
-      ...(input.framing === "jsonrpc@1" ? { compare: "json" as const } : {}),
+      ...(input.envelope === "jsonrpc@1" ? { compare: "json" as const } : {}),
     };
     const ours = encode(c);
     const frames = damaged ? [ours, damaged(ours)] : [];
@@ -240,7 +240,7 @@ withReference("frames: TypeScript frames what the reference frames", (reference)
       const verdict = known({
         property: `${op} ${what}`,
         input,
-        ...(typeof input.framing === "string" ? { framing: input.framing } : {}),
+        ...(typeof input.envelope === "string" ? { envelope: input.envelope } : {}),
         ...rest,
       });
       if (verdict !== true) failures.push(verdict);
@@ -287,15 +287,15 @@ withReference("frames: TypeScript frames what the reference frames", (reference)
     await fc.assert(fc.asyncProperty(handshakeArb, damage, (i, d) => agree("handshake", i, d)), params());
   });
 
-  test("envelopes agree with the reference", async () => {
-    await fc.assert(fc.asyncProperty(reply(bytesArb), damage, (i, d) => agree("envelope", i, d)), params());
+  test("outcomes agree with the reference", async () => {
+    await fc.assert(fc.asyncProperty(reply(bytesArb), damage, (i, d) => agree("outcome", i, d)), params());
   });
 
-  test("request frames agree with the reference, in every framing", async () => {
+  test("request frames agree with the reference, in every envelope", async () => {
     await fc.assert(fc.asyncProperty(requestArb, damage, (i, d) => agree("request", i, d)), params());
   });
 
-  test("response frames agree with the reference, in every framing", async () => {
+  test("response frames agree with the reference, in every envelope", async () => {
     await fc.assert(fc.asyncProperty(responseArb, damage, (i, d) => agree("response", i, d)), params());
   });
 });

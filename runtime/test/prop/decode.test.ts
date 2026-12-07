@@ -23,7 +23,7 @@ import { inputArb, inputBytes, typedArb } from "./gen.js";
 import { known, params, withReference } from "./harness.js";
 
 withReference("decode: TypeScript accepts and refuses what the reference does", (reference) => {
-  test("packed@1 and json@1 decoding agree with the reference", async () => {
+  test("comline.packed@1 and json@1 decoding agree with the reference", async () => {
     await fc.assert(
       fc.asyncProperty(
         typedArb,

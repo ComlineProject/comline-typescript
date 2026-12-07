@@ -6,7 +6,7 @@
  * JSON without the double-precision detour. `JSON.parse` turns every number
  * into a `number`, which rounds integers above 2^53, and `JSON.stringify`
  * refuses `bigint`. The wire needs both exact: a JSON-RPC id or a payload
- * passes through a framing as written, and a 64-bit integer goes out with
+ * passes through a envelope as written, and a 64-bit integer goes out with
  * all its digits.
  */
 

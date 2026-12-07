@@ -10,7 +10,7 @@
  * event's step must be the same on both sides: the frame a call writes and
  * its request id, what a received frame means (a request, the reply to a
  * waiting call, a stale reply, a malformed frame), and the frame a reply
- * writes. Under `datagram@2` and `jsonrpc@1`, against the reference's
+ * writes. Under `comline.call@2` and `jsonrpc@1`, against the reference's
  * ordered (nested, blocking) and unordered (async) state.
  *
  * TypeScript has no sans-IO state: its `Connection` owns the read loop. The
@@ -21,10 +21,10 @@
  *   transport sees at once. Its request id is read back from the frame; a
  *   JSON-RPC notification's isn't on the wire, so it's compared through the
  *   next call's.
- * - **a received frame** is what the connection's framing decoded it to
- *   (the framing is wrapped to record that) and what the connection did: a
+ * - **a received frame** is what the connection's envelope decoded it to
+ *   (the envelope is wrapped to record that) and what the connection did: a
  *   call's promise settling is the reply event, nothing settling is `stale`,
- *   and the connection closing is `framing`. TypeScript ends the connection
+ *   and the connection closing is `envelope`. TypeScript ends the connection
  *   on a malformed frame, as both Rust drivers do (the State itself changes
  *   nothing, and leaves that to its driver), so a sequence ends there. A
  *   malformed frame is only ever generated last.
@@ -32,13 +32,13 @@
  *   with `timeoutMs`, and the harness keeps its timer instead of scheduling
  *   it.
  * - **a reply to the peer's request** is the handler finishing with that
- *   envelope. TypeScript serves the peer's requests one at a time, in order
+ *   outcome. TypeScript serves the peer's requests one at a time, in order
  *   (as the Rust drivers do; the State doesn't schedule handlers), so a
  *   handler for a request answered before an earlier one waits its turn, and
  *   the frame its step compares is the one the connection sends for that
  *   request whenever it does. At the end every unanswered handler finishes
  *   with no reply, so the rest are served. The handlers record what they're
- *   dispatched, which must be the requests the framing decoded, in order.
+ *   dispatched, which must be the requests the envelope decoded, in order.
  *
  * Kept within what the State decides: the peer's requests name a protocol
  * this side provides and a call it has (a provider lookup that fails is the
@@ -54,20 +54,20 @@ import fc from "fast-check";
 
 import {
   Connection,
-  Datagram2Framing,
-  JsonRpcConnectionFraming,
+  Call2Envelope,
+  JsonRpcConnectionEnvelope,
   RuntimeError,
   type Call,
   type Codec,
-  type ConnectionFraming,
+  type ConnectionEnvelope,
   type Dispatch,
-  type Envelope,
+  type Outcome,
   type Frame,
   type Kind,
   type Reply,
   type Transport,
 } from "../../src/index.js";
-import { FRAMING_DATAGRAM2, FRAMING_JSONRPC } from "../../src/index.js";
+import { ENVELOPE_CALL2, ENVELOPE_JSONRPC } from "../../src/index.js";
 import { jsonEqual, parseJson } from "../../src/json.js";
 import { currentCore, loadedCore } from "../../src/core/core.js";
 import { Wire } from "../../src/core/wire.js";
@@ -76,7 +76,7 @@ import { stringify } from "../reference.js";
 import type { Json } from "../values.js";
 import { known, params, withReference } from "./harness.js";
 
-type FramingName = typeof FRAMING_DATAGRAM2 | typeof FRAMING_JSONRPC;
+type EnvelopeName = typeof ENVELOPE_CALL2 | typeof ENVELOPE_JSONRPC;
 type Obj = { [key: string]: Json };
 
 /** A provider's calls, and the names calls use. */
@@ -92,21 +92,21 @@ const JSON_TEXTS = ["null", "1", '"x"', "[1,2]", '{"a":true}', "-3.5"] as const;
 const utf8 = new TextEncoder();
 const strict = new TextDecoder("utf-8", { fatal: true });
 
-function framingOf(name: FramingName): ConnectionFraming {
-  return name === FRAMING_DATAGRAM2 ? new Datagram2Framing() : new JsonRpcConnectionFraming();
+function envelopeOf(name: EnvelopeName): ConnectionEnvelope {
+  return name === ENVELOPE_CALL2 ? new Call2Envelope() : new JsonRpcConnectionEnvelope();
 }
 
 // ---------------------------------------------------------------------------
 // Sequences
 // ---------------------------------------------------------------------------
 
-/** A body: raw bytes under `datagram@2`, one of `JSON_TEXTS` under `jsonrpc@1`. */
+/** A body: raw bytes under `comline.call@2`, one of `JSON_TEXTS` under `jsonrpc@1`. */
 interface Body {
   raw: number[];
   json: number;
 }
 
-type EnvelopeIn = { kind: "ok"; body: Body } | { kind: "err"; id: number; body: Body } | { kind: "fault" };
+type OutcomeIn = { kind: "ok"; body: Body } | { kind: "err"; id: number; body: Body } | { kind: "fault" };
 
 /** Which request id a reply from the peer, or an abandon, names. */
 type Target =
@@ -120,19 +120,19 @@ type Target =
 type Step =
   | { step: "call"; protocol: number; callId: number; method: number; oneWay: boolean; params: Body }
   | { step: "request"; protocol: number; callId: number; method: number; requestId: bigint; oneWay: boolean; params: Body }
-  | { step: "reply"; target: Target; protocol: number; envelope: EnvelopeIn }
+  | { step: "reply"; target: Target; protocol: number; outcome: OutcomeIn }
   /** This side answers one of the peer's requests it hasn't answered. */
-  | { step: "answer"; pick: number; envelope: EnvelopeIn }
+  | { step: "answer"; pick: number; outcome: OutcomeIn }
   | { step: "abandon"; target: Target };
 
-/** A frame neither side reads, chosen per framing. */
+/** A frame neither side reads, chosen per envelope. */
 type Malformed =
   | { kind: "empty" }
-  /** `datagram@2`: a kind byte other than 0 or 1. `jsonrpc@1`: text that can't start JSON. */
+  /** `comline.call@2`: a kind byte other than 0 or 1. `jsonrpc@1`: text that can't start JSON. */
   | { kind: "bad-start"; first: number; rest: number[] }
   /** A valid reply frame cut short by at least one byte. */
-  | { kind: "truncated"; cut: number; requestId: bigint; envelope: EnvelopeIn }
-  /** `datagram@2`: an unknown envelope tag. `jsonrpc@1`: a reply with no `id`. */
+  | { kind: "truncated"; cut: number; requestId: bigint; outcome: OutcomeIn }
+  /** `comline.call@2`: an unknown outcome tag. `jsonrpc@1`: a reply with no `id`. */
   | { kind: "bad-reply"; requestId: bigint; tag: number };
 
 interface Sequence {
@@ -146,10 +146,10 @@ const bodyArb: fc.Arbitrary<Body> = fc.record({
   raw: fc.array(fc.integer({ min: 0, max: 255 }), { maxLength: 12 }),
   json: fc.nat(JSON_TEXTS.length - 1),
 });
-const envelopeArb: fc.Arbitrary<EnvelopeIn> = fc.oneof(
-  bodyArb.map((body): EnvelopeIn => ({ kind: "ok", body })),
-  fc.record({ id: u16, body: bodyArb }).map((e): EnvelopeIn => ({ kind: "err", ...e })),
-  fc.constant<EnvelopeIn>({ kind: "fault" }),
+const outcomeArb: fc.Arbitrary<OutcomeIn> = fc.oneof(
+  bodyArb.map((body): OutcomeIn => ({ kind: "ok", body })),
+  fc.record({ id: u16, body: bodyArb }).map((e): OutcomeIn => ({ kind: "err", ...e })),
+  fc.constant<OutcomeIn>({ kind: "fault" }),
 );
 const targetArb: fc.Arbitrary<Target> = fc.oneof(
   {
@@ -197,12 +197,12 @@ const stepArb: fc.Arbitrary<Step> = fc.oneof(
   {
     weight: 5,
     arbitrary: fc
-      .record({ target: targetArb, protocol: fc.oneof(fc.integer({ min: 0, max: 3 }), u16), envelope: envelopeArb })
+      .record({ target: targetArb, protocol: fc.oneof(fc.integer({ min: 0, max: 3 }), u16), outcome: outcomeArb })
       .map((s): Step => ({ step: "reply", ...s })),
   },
   {
     weight: 4,
-    arbitrary: fc.record({ pick: fc.nat(), envelope: envelopeArb }).map((s): Step => ({ step: "answer", ...s })),
+    arbitrary: fc.record({ pick: fc.nat(), outcome: outcomeArb }).map((s): Step => ({ step: "answer", ...s })),
   },
   { weight: 2, arbitrary: targetArb.map((target): Step => ({ step: "abandon", target })) },
 );
@@ -212,7 +212,7 @@ const malformedArb: fc.Arbitrary<Malformed> = fc.oneof(
   fc
     .record({ first: fc.nat(), rest: fc.array(fc.integer({ min: 0, max: 255 }), { maxLength: 16 }) })
     .map((m): Malformed => ({ kind: "bad-start", ...m })),
-  fc.record({ cut: fc.nat(), requestId: u64, envelope: envelopeArb }).map((m): Malformed => ({ kind: "truncated", ...m })),
+  fc.record({ cut: fc.nat(), requestId: u64, outcome: outcomeArb }).map((m): Malformed => ({ kind: "truncated", ...m })),
   fc.record({ requestId: u64, tag: fc.nat() }).map((m): Malformed => ({ kind: "bad-reply", ...m })),
 );
 
@@ -226,43 +226,43 @@ const sequenceArb: fc.Arbitrary<Sequence> = fc.record({
 
 /** A session: the events the reference takes, and which of the peer's requests each answer answers. */
 interface Session {
-  framing: FramingName;
+  envelope: EnvelopeName;
   ordered: boolean;
   events: Obj[];
   /** For a `reply` event, by its index: the ordinal of the request it answers among those received. */
   answers: Map<number, number>;
 }
 
-function bodyBytes(framing: FramingName, b: Body): Uint8Array {
-  return framing === FRAMING_JSONRPC ? utf8.encode(JSON_TEXTS[b.json]!) : Uint8Array.from(b.raw);
+function bodyBytes(envelope: EnvelopeName, b: Body): Uint8Array {
+  return envelope === ENVELOPE_JSONRPC ? utf8.encode(JSON_TEXTS[b.json]!) : Uint8Array.from(b.raw);
 }
 
 /**
  * A request's params: under `jsonrpc@1` an array or an object, as JSON-RPC
- * 2.0 has them, or the `null` the framing writes for none (runtime#75).
+ * 2.0 has them, or the `null` the envelope writes for none (runtime#75).
  */
 const JSON_PARAMS = ["null", "[1,2]", '{"a":true}', "[]"] as const;
 
-function paramsBytes(framing: FramingName, b: Body): Uint8Array {
-  return framing === FRAMING_JSONRPC
+function paramsBytes(envelope: EnvelopeName, b: Body): Uint8Array {
+  return envelope === ENVELOPE_JSONRPC
     ? utf8.encode(JSON_PARAMS[b.json % JSON_PARAMS.length]!)
     : Uint8Array.from(b.raw);
 }
 
-function envelopeOf(framing: FramingName, e: EnvelopeIn): Envelope {
-  if (e.kind === "ok") return { ok: bodyBytes(framing, e.body) };
-  if (e.kind === "err") return { err: { id: e.id, body: bodyBytes(framing, e.body) } };
+function outcomeOf(envelope: EnvelopeName, e: OutcomeIn): Outcome {
+  if (e.kind === "ok") return { ok: bodyBytes(envelope, e.body) };
+  if (e.kind === "err") return { err: { id: e.id, body: bodyBytes(envelope, e.body) } };
   return { fault: true };
 }
 
-/** An envelope in the vectors' form. */
-function vectorEnvelope(e: Envelope): Obj {
+/** An outcome in the vectors' form. */
+function vectorOutcome(e: Outcome): Obj {
   if ("ok" in e) return { kind: "ok", payload: hex(e.ok) };
   if ("err" in e) return { kind: "err", id: e.err.id, body: hex(e.err.body) };
   return { kind: "fault" };
 }
 
-function fromVector(e: Obj): Envelope {
+function fromVector(e: Obj): Outcome {
   if (e.kind === "ok") return { ok: unhex(e.payload as string) };
   if (e.kind === "err") return { err: { id: e.id as number, body: unhex(e.body as string) } };
   return { fault: true };
@@ -272,9 +272,9 @@ function fromVector(e: Obj): Envelope {
  * The events a sequence makes, kept to the model a reader of the State
  * would hold: the next request id and the ids waiting on a reply.
  */
-function concretize(framing: FramingName, ordered: boolean, seq: Sequence): Session {
-  const f = framingOf(framing);
-  const json = framing === FRAMING_JSONRPC;
+function concretize(envelope: EnvelopeName, ordered: boolean, seq: Sequence): Session {
+  const f = envelopeOf(envelope);
+  const json = envelope === ENVELOPE_JSONRPC;
   let next = 0n;
   const waiting: bigint[] = [];
   const spent: bigint[] = [];
@@ -304,7 +304,7 @@ function concretize(framing: FramingName, ordered: boolean, seq: Sequence): Sess
             call_id: s.callId,
             method: METHODS[s.method]!,
             one_way: s.oneWay,
-            params: hex(paramsBytes(framing, s.params)),
+            params: hex(paramsBytes(envelope, s.params)),
           },
         });
         (s.oneWay ? spent : waiting).push(next++);
@@ -315,13 +315,13 @@ function concretize(framing: FramingName, ordered: boolean, seq: Sequence): Sess
         const oneWay = json && s.oneWay;
         const requestId = oneWay ? 0n : s.requestId;
         const call: Call = { id: s.callId, name: METHODS[s.method]! };
-        events.push({ receive: hex(f.encodeRequest(s.protocol, call, requestId, paramsBytes(framing, s.params), oneWay)) });
+        events.push({ receive: hex(f.encodeRequest(s.protocol, call, requestId, paramsBytes(envelope, s.params), oneWay)) });
         received.push({ protocol: s.protocol, requestId, oneWay, answered: false });
         break;
       }
       case "reply": {
         const { id, at } = resolve(s.target);
-        events.push({ receive: hex(f.encodeReply(s.protocol, id, envelopeOf(framing, s.envelope))) });
+        events.push({ receive: hex(f.encodeReply(s.protocol, id, outcomeOf(envelope, s.outcome))) });
         // An ordered State refuses a reply that skips the innermost call, and keeps waiting.
         if (at !== undefined && (!ordered || at === waiting.length - 1)) stopWaiting(at);
         break;
@@ -336,7 +336,7 @@ function concretize(framing: FramingName, ordered: boolean, seq: Sequence): Sess
           reply: {
             protocol: json ? 0 : received[r]!.protocol,
             request_id: String(received[r]!.requestId),
-            envelope: vectorEnvelope(envelopeOf(framing, s.envelope)),
+            outcome: vectorOutcome(outcomeOf(envelope, s.outcome)),
           },
         });
         break;
@@ -358,7 +358,7 @@ function concretize(framing: FramingName, ordered: boolean, seq: Sequence): Sess
       const first = json ? "x]}:,".charCodeAt(m.first % 5) : 2 + (m.first % 254);
       frame = Uint8Array.from([first, ...m.rest]);
     } else if (m.kind === "truncated") {
-      const valid = f.encodeReply(0, m.requestId, envelopeOf(framing, m.envelope));
+      const valid = f.encodeReply(0, m.requestId, outcomeOf(envelope, m.outcome));
       frame = valid.subarray(0, m.cut % valid.length);
     } else if (json) {
       frame = utf8.encode('{"jsonrpc":"2.0","result":1}');
@@ -369,7 +369,7 @@ function concretize(framing: FramingName, ordered: boolean, seq: Sequence): Sess
     }
     events.push({ receive: hex(frame) });
   }
-  return { framing, ordered, events, answers };
+  return { envelope, ordered, events, answers };
 }
 
 // ---------------------------------------------------------------------------
@@ -410,13 +410,13 @@ class Pipe implements Transport {
   }
 }
 
-/** The connection's framing, recording what it decodes each frame to. */
-class Recording implements ConnectionFraming {
+/** The connection's envelope, recording what it decodes each frame to. */
+class Recording implements ConnectionEnvelope {
   readonly name: string;
   readonly decoded: (Frame | undefined)[] = [];
   onDecode: (decoded: Frame | undefined) => void = () => {};
 
-  constructor(private readonly inner: ConnectionFraming) {
+  constructor(private readonly inner: ConnectionEnvelope) {
     this.name = inner.name;
   }
 
@@ -424,7 +424,7 @@ class Recording implements ConnectionFraming {
     return this.inner.encodeRequest(protocol, call, requestId, params, oneWay);
   }
 
-  encodeReply(protocol: number, requestId: bigint, reply: Envelope): Uint8Array {
+  encodeReply(protocol: number, requestId: bigint, reply: Outcome): Uint8Array {
     return this.inner.encodeReply(protocol, requestId, reply);
   }
 
@@ -446,49 +446,49 @@ interface LocalCall {
   id: bigint | undefined;
   /** Fires its timeout. */
   fire: (() => void) | undefined;
-  settled: { envelope: Envelope } | { error: unknown } | undefined;
+  settled: { outcome: Outcome } | { error: unknown } | undefined;
 }
 
 interface PeerRequest {
   frame: Extract<Frame, { kind: "request" }>;
-  /** The envelope this side answers with, once the session says. */
-  answer: Envelope | "none" | undefined;
+  /** The outcome this side answers with, once the session says. */
+  answer: Outcome | "none" | undefined;
   /** Finishes the handler, when it's waiting on its answer. */
-  release: ((answer: Envelope | "none") => void) | undefined;
+  release: ((answer: Outcome | "none") => void) | undefined;
   /** What the connection sent for it. */
   sent: Uint8Array[];
 }
 
 /**
  * What the core's wires decode, for {@link runTs} on the core: `Wire.feed`,
- * recorded, as the `Recording` framing records the TypeScript's decode.
+ * recorded, as the `Recording` envelope records the TypeScript's decode.
  */
 let onWireFeed: ((decoded: Frame | undefined) => void) | undefined;
 const feed = Wire.prototype.feed;
 Wire.prototype.feed = function (this: Wire, frame: Uint8Array) {
   const decoded = feed.call(this, frame);
   // A stale reply reads as a reply nobody waits on, as the TypeScript's does.
-  onWireFeed?.(decoded === "stale" ? { kind: "reply", protocol: undefined, requestId: -1n, envelope: { fault: true } } : decoded);
+  onWireFeed?.(decoded === "stale" ? { kind: "reply", protocol: undefined, requestId: -1n, outcome: { fault: true } } : decoded);
   return decoded;
 };
 
 /**
  * Run `session` through a `Connection`, one step per event, on the core
- * (`onCore`: a built-in framing, the core loaded) or the TypeScript (a
- * custom framing, which never runs on it). Steps after the connection
+ * (`onCore`: a built-in envelope, the core loaded) or the TypeScript (a
+ * custom envelope, which never runs on it). Steps after the connection
  * closes aren't there.
  */
 async function runTs(session: Session, onCore: boolean): Promise<Json[]> {
-  const inner = framingOf(session.framing);
-  const framing = new Recording(inner);
+  const inner = envelopeOf(session.envelope);
+  const envelope = new Recording(inner);
   if (onCore) {
     await loadedCore();
     onWireFeed = (d) => {
-      framing.decoded.push(d);
-      framing.onDecode(d);
+      envelope.decoded.push(d);
+      envelope.onDecode(d);
     };
   } else onWireFeed = undefined;
-  const json = session.framing === FRAMING_JSONRPC;
+  const json = session.envelope === ENVELOPE_JSONRPC;
   const pipe = new Pipe();
   const calls: LocalCall[] = [];
   const requests: PeerRequest[] = [];
@@ -506,11 +506,11 @@ async function runTs(session: Session, onCore: boolean): Promise<Json[]> {
   };
 
   // Before the connection acts on it, so its handler finds it.
-  framing.onDecode = (d) => {
+  envelope.onDecode = (d) => {
     if (d?.kind === "request") requests.push({ frame: d, answer: undefined, release: undefined, sent: [] });
   };
 
-  const connection = Connection.unverified(pipe, PREENCODED, onCore ? inner : framing);
+  const connection = Connection.unverified(pipe, PREENCODED, onCore ? inner : envelope);
   // On the core exactly when asked: `unverified` uses it once it's loaded.
   assert.equal((connection as unknown as { wire: unknown }).wire !== undefined, onCore && currentCore() !== undefined);
   let closed = false;
@@ -524,7 +524,7 @@ async function runTs(session: Session, onCore: boolean): Promise<Json[]> {
       dispatched.push({ protocol, index: "id" in kind ? kind.id : -1, params: hex(params) });
       const request = requests[r];
       if (!request || request.frame.oneWay) return;
-      const answer = request.answer ?? (await new Promise<Envelope | "none">((resolve) => (request.release = resolve)));
+      const answer = request.answer ?? (await new Promise<Outcome | "none">((resolve) => (request.release = resolve)));
       request.release = undefined;
       if (answer === "none") return;
       if ("ok" in answer) reply.ok(answer.ok);
@@ -540,7 +540,7 @@ async function runTs(session: Session, onCore: boolean): Promise<Json[]> {
   const steps: (Json | Unserved)[] = [];
   for (const [i, event] of session.events.entries()) {
     settledNow = [];
-    const decodedBefore = framing.decoded.length;
+    const decodedBefore = envelope.decoded.length;
     let step: Json | Unserved;
 
     if ("call" in event) {
@@ -564,8 +564,8 @@ async function runTs(session: Session, onCore: boolean): Promise<Json[]> {
         }) as unknown as typeof setTimeout;
         try {
           connection.call(c.protocol as number, call, params, { timeoutMs: 1 }).then(
-            (envelope) => {
-              local.settled = { envelope };
+            (outcome) => {
+              local.settled = { outcome };
               settledNow.push(ordinal);
             },
             (error: unknown) => {
@@ -588,13 +588,13 @@ async function runTs(session: Session, onCore: boolean): Promise<Json[]> {
     } else if ("receive" in event) {
       pipe.push(unhex(event.receive as string));
       await flush();
-      const decoded = framing.decoded.slice(decodedBefore);
+      const decoded = envelope.decoded.slice(decodedBefore);
       const d = decoded[0];
       if (decoded.length !== 1) step = { ts: `read ${decoded.length} frames` };
       else if (d === undefined) {
         if (!closed) step = { ts: "refused the frame and stayed open" };
         else {
-          step = { error: "framing" };
+          step = { error: "envelope" };
           // Closing, the connection fails every waiting call.
           settledNow = settledNow.filter((o) => {
             const settled = calls[o]!.settled;
@@ -620,10 +620,10 @@ async function runTs(session: Session, onCore: boolean): Promise<Json[]> {
         const ordinal = settledNow.shift()!;
         const settled = calls[ordinal]!.settled!;
         step =
-          "envelope" in settled
+          "outcome" in settled
             ? {
                 event: {
-                  reply: { request_id: String(calls[ordinal]!.id), envelope: vectorEnvelope(settled.envelope) },
+                  reply: { request_id: String(calls[ordinal]!.id), outcome: vectorOutcome(settled.outcome) },
                 },
               }
             : { ts: `failed call ${ordinal}: ${String(settled.error)}` };
@@ -638,7 +638,7 @@ async function runTs(session: Session, onCore: boolean): Promise<Json[]> {
     } else {
       const r = session.answers.get(i)!;
       const request = requests[r];
-      const answer = fromVector((event.reply as Obj).envelope as Obj);
+      const answer = fromVector((event.reply as Obj).outcome as Obj);
       if (!request) step = { ts: "never read the request this answers" };
       else {
         request.answer = answer;
@@ -682,7 +682,7 @@ async function runTs(session: Session, onCore: boolean): Promise<Json[]> {
     return { ts: `sent ${sent.length} frames for the request` };
   });
 
-  // The handlers were dispatched what the framing decoded, in order.
+  // The handlers were dispatched what the envelope decoded, in order.
   const wanted = requests.map((r) => ({
     protocol: r.frame.protocol ?? 0,
     index: "id" in r.frame.request.call ? r.frame.request.call.id : METHODS.indexOf(r.frame.request.call.name as never),
@@ -729,7 +729,7 @@ function same(json: boolean, a: Json | undefined, b: Json | undefined, key = "")
 /** The reference's step as TypeScript can show it: a notification's request id isn't on the wire. */
 function comparable(session: Session, i: number, step: Json): Json {
   const call = session.events[i]?.call as Obj | undefined;
-  if (session.framing === FRAMING_JSONRPC && call?.one_way && step && typeof step === "object" && !Array.isArray(step)) {
+  if (session.envelope === ENVELOPE_JSONRPC && call?.one_way && step && typeof step === "object" && !Array.isArray(step)) {
     const { request_id: _, ...rest } = step;
     return rest;
   }
@@ -738,11 +738,11 @@ function comparable(session: Session, i: number, step: Json): Json {
 
 /** The index of the first step the two sides disagree on, or `undefined`. */
 function firstDifference(session: Session, ts: Json[], reference: Json[]): number | undefined {
-  const json = session.framing === FRAMING_JSONRPC;
+  const json = session.envelope === ENVELOPE_JSONRPC;
   for (let i = 0; i < Math.max(ts.length, reference.length); i++) {
     const ours = ts[i];
     // TypeScript ended the connection on the frame before.
-    if (ours === undefined && i === ts.length && i > 0 && same(json, ts[i - 1], { error: "framing" })) return undefined;
+    if (ours === undefined && i === ts.length && i > 0 && same(json, ts[i - 1], { error: "envelope" })) return undefined;
     if (ours && typeof ours === "object" && !Array.isArray(ours) && ours.unsent === true) continue;
     if (!same(json, ours, comparable(session, i, reference[i]!))) return i;
   }
@@ -751,15 +751,15 @@ function firstDifference(session: Session, ts: Json[], reference: Json[]): numbe
 
 withReference("sequences: TypeScript's Connection steps as the reference's State does", (reference) => {
   for (const [onCore, on] of [[false, "TypeScript"], [true, "the core"]] as const)
-  for (const framing of [FRAMING_DATAGRAM2, FRAMING_JSONRPC] as const) {
+  for (const envelope of [ENVELOPE_CALL2, ENVELOPE_JSONRPC] as const) {
     for (const ordered of [true, false]) {
-      test(`${framing}, ${ordered ? "ordered" : "unordered"}, on ${on}: every step agrees with the reference`, async () => {
+      test(`${envelope}, ${ordered ? "ordered" : "unordered"}, on ${on}: every step agrees with the reference`, async () => {
         await fc.assert(
           fc.asyncProperty(sequenceArb, async (seq) => {
-            const session = concretize(framing, ordered, seq);
+            const session = concretize(envelope, ordered, seq);
             const answer = await reference().one({
               op: "session",
-              input: { framing, ordered, events: session.events },
+              input: { envelope, ordered, events: session.events },
             });
             if (answer.kind !== "steps") throw new Error(`no steps from the reference: ${JSON.stringify(answer)}`);
             const ts = await runTs(session, onCore);
@@ -770,14 +770,14 @@ withReference("sequences: TypeScript's Connection steps as the reference's State
             const receive = session.events[at]?.receive;
             let referenceRead: string | undefined;
             if (typeof receive === "string") {
-              const read = await reference().one({ op: "response", input: { framing }, bytes: receive });
+              const read = await reference().one({ op: "response", input: { envelope }, bytes: receive });
               if (read.kind === "accept" && typeof read.input.request_id === "string") {
                 referenceRead = read.input.request_id;
               }
             }
             const verdict = known({
               property: "session",
-              framing,
+              envelope,
               input: { ordered, events: session.events.slice(0, at + 1) },
               ts: `stepped ${stringify(ts[at])}`,
               reference: `stepped ${stringify(answer.steps[at])}`,

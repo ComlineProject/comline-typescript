@@ -7,15 +7,15 @@
 // benches/), under the ids its README gives. Each id maps
 // to one iteration's work, everything it reads built here, outside it.
 // `count.mjs` runs them by id; `node bench/shared.mjs` lists the ids this
-// runtime measures, each with its iterations. Left out: msgpack@1 (not shipped) and `comline2/*` (the
-// `comline@2` hello runs on the wasm core, not in TypeScript).
+// runtime measures, each with its iterations. Left out: msgpack@1 (not shipped) and `handshake2/*` (the
+// `comline.handshake@2` hello runs on the wasm core, not in TypeScript).
 
 import { readFileSync } from "node:fs";
 
 const BENCHES = new URL("../test/conformance/benches/", import.meta.url);
 const read = (name) => JSON.parse(readFileSync(new URL(name, BENCHES), "utf8"));
 
-const FORMATS = ["json@1", "packed@1"];
+const FORMATS = ["json@1", "comline.packed@1"];
 
 /** A `generate` value expanded, as the benches README describes. */
 function expand(value) {
@@ -46,10 +46,10 @@ export function ids() {
     for (const shape of formats.shapes)
       for (const format of formats.formats.filter((f) => FORMATS.includes(f)))
         out.push(`format/${op}/${shape.id}/${format}`);
-  const framings = read("framings.json");
+  const envelopes = read("envelopes.json");
   for (const op of ["encode", "decode"])
-    for (const framing of framings.framings)
-      for (const size of framings.payload_sizes) out.push(`framing/${op}/${framing}/${size}`);
+    for (const envelope of envelopes.envelopes)
+      for (const size of envelopes.payload_sizes) out.push(`envelope/${op}/${envelope}/${size}`);
   for (const op of read("handshake.json").ops) out.push(`handshake/${op}`);
   out.push("connection/step");
   return out;
@@ -64,7 +64,7 @@ export async function workload(id, sink, drain) {
   const rt = await import("../dist/src/index.js");
   const { toJs, layoutOfType } = await import("../dist/test/values.js");
   const [group, op, a, b] = id.split("/");
-  const codecs = { "json@1": () => new rt.JsonCodec(), "packed@1": () => new rt.PackedCodec() };
+  const codecs = { "json@1": () => new rt.JsonCodec(), "comline.packed@1": () => new rt.PackedCodec() };
   const shapeOf = (name) => {
     const shape = read("formats.json").shapes.find((s) => s.id === name);
     if (!shape) throw new Error(`no shape ${name}`);
@@ -79,24 +79,24 @@ export async function workload(id, sink, drain) {
     return { work: () => sink(codec.decode(bytes, layout) === undefined ? 0 : 1) };
   }
 
-  if (group === "framing" && (op === "encode" || op === "decode")) {
-    const { frame: def, payload_sizes } = read("framings.json");
+  if (group === "envelope" && (op === "encode" || op === "decode")) {
+    const { frame: def, payload_sizes } = read("envelopes.json");
     const size = Number(b);
     if (!payload_sizes.includes(size)) throw new Error(`no payload size ${b}`);
     const payload = new TextEncoder().encode(`"${def.payload_fill.repeat(size - 2)}"`);
     const requestId = BigInt(def.request_id);
     let encode, decode;
-    if (a === "datagram@1" || a === "jsonrpc@1") {
-      const f = a === "datagram@1" ? new rt.DatagramFraming() : new rt.JsonRpcFraming();
+    if (a === "comline.call@1" || a === "jsonrpc@1") {
+      const f = a === "comline.call@1" ? new rt.Call1Envelope() : new rt.JsonRpcEnvelope();
       encode = () => f.encodeResponseOk(requestId, payload);
       decode = (frame) => f.decodeResponse(frame);
-    } else if (a === "datagram@2" || a === "datagram@3") {
-      const f = a === "datagram@2" ? new rt.Datagram2Framing() : new rt.Datagram3Framing();
+    } else if (a === "comline.call@2" || a === "comline.call@3") {
+      const f = a === "comline.call@2" ? new rt.Call2Envelope() : new rt.Call3Envelope();
       const reply = { ok: payload };
       encode = () => f.encodeReply(def.protocol, requestId, reply);
       decode = (frame) => f.decode(frame);
     } else {
-      throw new Error(`no framing ${a}`);
+      throw new Error(`no envelope ${a}`);
     }
     if (op === "encode") return { work: () => sink(encode().length) };
     const frame = encode();
@@ -109,7 +109,7 @@ export async function workload(id, sink, drain) {
     const facts = {
       irHash: BigInt(frame.ir_hash),
       wireFormat: frame.wire_format,
-      framing: frame.framing,
+      envelope: frame.envelope,
       capabilities: frame.capabilities,
     };
     const ours = new rt.HandshakeFrame(facts);
@@ -139,19 +139,19 @@ export async function workload(id, sink, drain) {
 // The TypeScript runtime has no sans-I/O connection state to call, so this is
 // `Connection`'s TypeScript path (`callFrom`, `readLoop`) step for step, its
 // waiting map included, on a fresh state each iteration as Rust's is. Unlike
-// Rust's, the framing writes a new array per frame rather than into a reused
+// Rust's, the envelope writes a new array per frame rather than into a reused
 // one: that allocation is the runtime's and stays in.
 function connectionStep(rt, shapeOf, sink) {
   const def = read("connection.json");
-  if (def.framing !== "datagram@2" || def.format !== "packed@1") throw new Error("connection/step: new framing or format");
+  if (def.envelope !== "comline.call@2" || def.format !== "comline.packed@1") throw new Error("connection/step: new envelope or format");
   if (def.reply.kind !== "ok") throw new Error("connection/step: a reply other than ok");
-  const framing = new rt.Datagram2Framing();
+  const envelope = new rt.Call2Envelope();
   const codec = new rt.PackedCodec();
   const { value, layout } = shapeOf(def.params);
   const call = rt.call(def.call.id, def.call.name);
   const payload = Uint8Array.from(Buffer.from(def.reply.payload, "hex"));
   // A fresh state's first request id is 0, so its reply is always this one.
-  const reply = framing.encodeReply(def.protocol, 0n, { ok: payload });
+  const reply = envelope.encodeReply(def.protocol, 0n, { ok: payload });
   const waiting = new Map();
   const waiter = {};
   return {
@@ -160,12 +160,12 @@ function connectionStep(rt, shapeOf, sink) {
       const body = codec.encode(value, layout);
       const requestId = nextId++;
       waiting.set(requestId, waiter);
-      const frame = framing.encodeRequest(def.protocol, call, requestId, body);
-      const decoded = framing.decode(reply);
+      const frame = envelope.encodeRequest(def.protocol, call, requestId, body);
+      const decoded = envelope.decode(reply);
       if (!decoded || decoded.kind !== "reply" || waiting.get(decoded.requestId) !== waiter)
         throw new Error("connection/step: the reply doesn't match the call");
       waiting.delete(decoded.requestId);
-      sink(frame.length + decoded.envelope.ok.length);
+      sink(frame.length + decoded.outcome.ok.length);
     },
   };
 }

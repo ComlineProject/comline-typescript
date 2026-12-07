@@ -8,14 +8,14 @@ import {
     resolveKind,
     type Codec,
     type Dispatch,
-    type Framing,
+    type Envelope,
     type Kind,
     type Layout,
     type Reply,
     type Transport,
 } from "@comline/runtime";
 
-import { LinesFraming, CborCodec } from "acme-encodings";
+import { LinesEnvelope, CborCodec } from "acme-wire";
 
 /** Canonical digest of the frozen IR this file was generated from — the
 *  two ends of a connection must agree on it. */
@@ -143,8 +143,8 @@ export class ChatClient {
         this.client = client;
     }
 
-    static async connect(transport: Transport, codec: Codec = Format, framing: Framing = new LinesFraming()): Promise<ChatClient> {
-        return new ChatClient(await Client.connect(transport, codec, IR_HASH, framing));
+    static async connect(transport: Transport, codec: Codec = Format, envelope: Envelope = new LinesEnvelope()): Promise<ChatClient> {
+        return new ChatClient(await Client.connect(transport, codec, IR_HASH, envelope));
     }
 
     async send(params: ChatSendParams): Promise<Message> {
@@ -178,7 +178,7 @@ export class ChatClient {
     }
 }
 
-export function serveChat(impl: Chat, transport: Transport, codec: Codec = Format, framing: Framing = new LinesFraming()): Promise<void> {
-    return new Server(new ChatDispatcher(impl), codec, framing).serve(transport, IR_HASH);
+export function serveChat(impl: Chat, transport: Transport, codec: Codec = Format, envelope: Envelope = new LinesEnvelope()): Promise<void> {
+    return new Server(new ChatDispatcher(impl), codec, envelope).serve(transport, IR_HASH);
 }
 

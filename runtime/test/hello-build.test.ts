@@ -1,4 +1,4 @@
-// `buildHello` against the specification's `comline@2` Hello cases: a Hello
+// `buildHello` against the specification's `comline.handshake@2` Hello cases: a Hello
 // put together from a header and protocol entries is the `hello` case's bytes
 // with every protocol among them, and `hello-subset`'s with one (spec 0.12).
 
@@ -19,10 +19,10 @@ const varint = (n: number): number[] => (n > 0x7f ? [(n & 0x7f) | 0x80, ...varin
 
 /** The case's Hello, as the header and the entries `buildHello` takes, written from its facts. */
 function parts(id: string): { header: Uint8Array; entries: ProtocolEntry[]; bytes: Uint8Array } {
-  const { cases } = JSON.parse(readFileSync(new URL("handshake-comline2.json", CORPUS), "utf8")) as {
+  const { cases } = JSON.parse(readFileSync(new URL("handshake-2.json", CORPUS), "utf8")) as {
     cases: { id: string; bytes: string; input: { message: Message } }[];
   };
-  const found = cases.find((c) => c.id === `handshake-comline2/${id}`);
+  const found = cases.find((c) => c.id === `handshake-2/${id}`);
   assert.ok(found, id);
   const entries = found.input.message.protocols.map(({ number, line, shape_hash, functions }) => ({
     number,

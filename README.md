@@ -6,7 +6,7 @@ std-extra together.
 
 Today: `codegen/` (`comline-codegen-typescript` — `code` and `lib` modes,
 extracted from `ComlineProject/generation`) and `runtime/` (`@comline/runtime`
-— contract, framing, transport, `Client` / `Server`). std-extra follows; the
+— contract, envelope, transport, `Client` / `Server`). std-extra follows; the
 runtime is not published to npm yet.
 
 ## `codegen/`
@@ -15,7 +15,7 @@ runtime is not published to npm yet.
 struct / `error` (plus a `<Name>Error` throwable), a `const` object of string
 values and a same-named union type per enum, and per `protocol` the full RPC shape against `@comline/runtime` — an
 `IR_HASH`, params interfaces, a provider interface, a `<Proto>Dispatcher`, a
-`<Proto>Client`, and a `serve<Proto>` helper (framing from `@framing` / the
+`<Proto>Client`, and a `serve<Proto>` helper (envelope from `@envelope` / the
 package default). It depends on `comline-codegen` (the language-neutral contract
 + `Registry`) and `comline-core` (the IR), both by git rev.
 
@@ -43,9 +43,9 @@ cargo test
 ## `runtime/`
 
 `@comline/runtime` — the package generated bindings link against. So far the
-framing-agnostic contract (`RuntimeError`, `Kind`, `Envelope`, `Reply`,
+envelope-agnostic contract (`RuntimeError`, `Kind`, `Envelope`, `Outcome`, `Reply`,
 `CallError`, `Dispatch`), a `Handshake` byte-compatible with the Rust
-`comline-runtime`, a `JsonCodec` and a `PackedCodec` (`packed@1`). Node,
+`comline-runtime`, a `JsonCodec` and a `PackedCodec` (`comline.packed@1`). Node,
 zero runtime dependencies.
 
 ```sh
@@ -87,13 +87,13 @@ with the fixtures that prove each claim, is in [`FEATURES.md`](FEATURES.md)
 | `lib` mode <br><sub>`lib-mode`</sub> | ✅ supported |
 | `external_std` <br><sub>`external-std`</sub> | ✅ supported |
 | `validate_on_decode` <br><sub>`validate-on-decode`</sub> | ⚪ ignored: no checks are generated to run on decode yet (core#96) |
-| JSON-RPC framing <br><sub>`framing-jsonrpc`</sub> | ✅ supported |
+| JSON-RPC envelope <br><sub>`envelope-jsonrpc`</sub> | ✅ supported |
 | no handshake <br><sub>`handshake-none`</sub> | ✅ supported |
-| `datagram@3` framing <br><sub>`framing-datagram3`</sub> | ✅ supported |
-| `comline@2` handshake <br><sub>`handshake-comline2`</sub> | ✅ supported |
+| `comline.call@3` envelope <br><sub>`envelope-call3`</sub> | ✅ supported |
+| `comline.handshake@2` handshake <br><sub>`handshake-2`</sub> | ✅ supported |
 | connections <br><sub>`connections`</sub> | ✅ supported |
 | `async` <br><sub>`async`</sub> | ⚪ ignored: handlers and senders always return Promises: the output is async either way |
-| the `packed@1` format <br><sub>`format-packed`</sub> | ✅ supported |
+| the `comline.packed@1` format <br><sub>`format-packed`</sub> | ✅ supported |
 | the `json@1` format <br><sub>`format-json`</sub> | ✅ supported |
 | the `msgpack@1` format <br><sub>`format-msgpack`</sub> | ❌ unsupported: `@comline/runtime` has no MessagePack codec yet (comline-typescript#182) |
 | bounds <br><sub>`bounds`</sub> | ✅ supported |

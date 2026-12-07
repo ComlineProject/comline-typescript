@@ -4,13 +4,13 @@ import { test } from "node:test";
 import {
   Connection,
   JsonCodec,
-  JsonRpcConnectionFraming,
+  JsonRpcConnectionEnvelope,
   RuntimeError,
   call,
   duplex,
   type Codec,
   type Dispatch,
-  type Envelope,
+  type Outcome,
   type Kind,
   type Peer,
   type Reply,
@@ -18,12 +18,12 @@ import {
 
 // Mirrors the Rust runtime's `tests/jsonrpc_connection.rs`:
 //
-//   @framing = { name = "jsonrpc", method_names = qualified }
+//   @envelope = { name = "jsonrpc", method_names = qualified }
 //   protocol Chat {                        // provided by the accepting side, #0
 //     function send(text: str) -> u64;     // calls Events.message back
 //     function count() -> u64;
 //   }
-//   @framing = { name = "jsonrpc", method_names = qualified }
+//   @envelope = { name = "jsonrpc", method_names = qualified }
 //   @provider = Client
 //   protocol Events {                      // provided by the dialling side, #1
 //     function message(text: str) -> bool;
@@ -39,9 +39,9 @@ const IR_HASH = 0x1234n;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-function okValue<T>(codec: Codec, envelope: Envelope): T {
-  if ("ok" in envelope) return codec.decode<T>(envelope.ok);
-  throw "fault" in envelope ? RuntimeError.provider() : RuntimeError.remote(envelope.err.id);
+function okValue<T>(codec: Codec, outcome: Outcome): T {
+  if ("ok" in outcome) return codec.decode<T>(outcome.ok);
+  throw "fault" in outcome ? RuntimeError.provider() : RuntimeError.remote(outcome.err.id);
 }
 
 class ChatDispatcher implements Dispatch {
@@ -96,7 +96,7 @@ class EventsDispatcher implements Dispatch {
 }
 
 test("JSON-RPC connection frames: a one-way call is a notification", () => {
-  const f = new JsonRpcConnectionFraming();
+  const f = new JsonRpcConnectionEnvelope();
   const params = enc.encode(`["hi"]`);
   const notification = f.encodeRequest(0, call(1, "app.Events/ping"), 4n, params, true);
   assert.equal(dec.decode(notification), `{"jsonrpc":"2.0","method":"app.Events/ping","params":["hi"]}`);
@@ -117,7 +117,7 @@ test("JSON-RPC connection frames: a one-way call is a notification", () => {
     kind: "reply",
     protocol: undefined,
     requestId: 9n,
-    envelope: { err: { id: 3, body: enc.encode(`{"why":"no"}`) } },
+    outcome: { err: { id: 3, body: enc.encode(`{"why":"no"}`) } },
   });
   // A reply has to say which call it answers.
   assert.equal(f.decode(enc.encode(`{"jsonrpc":"2.0","result":1}`)), undefined);
@@ -127,8 +127,8 @@ test("over JSON-RPC, calls go both ways, named by protocol", async () => {
   const [dialler, acceptor] = duplex();
   const codec = new JsonCodec();
   const [client, server] = await Promise.all([
-    Connection.connect(dialler, codec, IR_HASH, new JsonRpcConnectionFraming()),
-    Connection.accept(acceptor, codec, IR_HASH, new JsonRpcConnectionFraming()),
+    Connection.connect(dialler, codec, IR_HASH, new JsonRpcConnectionEnvelope()),
+    Connection.accept(acceptor, codec, IR_HASH, new JsonRpcConnectionEnvelope()),
   ]);
   const chat = new ChatDispatcher();
   server.provide(CHAT, chat);
@@ -149,7 +149,7 @@ test("over JSON-RPC, calls go both ways, named by protocol", async () => {
 
 test("over JSON-RPC, a notification gets no reply", async () => {
   const [raw, side] = duplex();
-  const conn = Connection.unverified(side, new JsonCodec(), new JsonRpcConnectionFraming());
+  const conn = Connection.unverified(side, new JsonCodec(), new JsonRpcConnectionEnvelope());
   conn.provide(CHAT, new ChatDispatcher());
 
   // `count` returns a value, but asked without an id it answers nothing: the
@@ -163,7 +163,7 @@ test("over JSON-RPC, a notification gets no reply", async () => {
 test("over JSON-RPC, a call fails as refused when the peer can't read it", async () => {
   const refusal = enc.encode(`{"jsonrpc":"2.0","error":{"code":-32700,"message":"Parse error"},"id":null}`);
   const [raw, side] = duplex();
-  const conn = Connection.unverified(side, new JsonCodec(), new JsonRpcConnectionFraming());
+  const conn = Connection.unverified(side, new JsonCodec(), new JsonRpcConnectionEnvelope());
   const waiting = conn.call(CHAT, call(1, "count"), null);
   await raw.recv();
   await raw.send(refusal);
