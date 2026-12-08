@@ -1032,6 +1032,98 @@ fn a_reference_to_a_schema_the_package_does_not_carry_stays_bare() {
     assert!(out.contains("thing: Thing;"), "got: {out}");
 }
 
+/// A package depending on `shared`, whose schemas are in the request under
+/// its name, and whose imports between them are written relative to it.
+fn package_with_a_dependency(shapes: Vec<FrozenUnit>) -> GenerateRequest {
+    let schemas = vec![
+        (
+            "api".to_string(),
+            vec![
+                import("shared::shapes::Line", None),
+                struct_with("Shape", vec![field("line", "Line")]),
+            ],
+        ),
+        (
+            "shared/geo".to_string(),
+            vec![struct_with("Point", vec![field("x", "u32")])],
+        ),
+        ("shared/shapes".to_string(), shapes),
+    ];
+    GenerateRequest { dependencies: vec!["shared".into()], ..code_req(&schemas) }
+}
+
+fn file_of(req: &GenerateRequest, namespace: &str) -> String {
+    let files = generate_typescript(req).unwrap();
+    files
+        .iter()
+        .find(|f| f.path.to_str().unwrap() == format!("{namespace}.ts"))
+        .unwrap_or_else(|| panic!("no file for {namespace}"))
+        .contents
+        .clone()
+}
+
+#[test]
+fn an_import_between_a_dependencys_schemas_is_imported_from_the_dependency() {
+    // generation#176: `geo::Point` names no schema in the request, and was
+    // left bare with no import.
+    for path in ["geo::Point", "package::geo::Point"] {
+        let req = package_with_a_dependency(vec![
+            import(path, None),
+            struct_with("Line", vec![field("a", "Point")]),
+        ]);
+        let out = file_of(&req, "shared/shapes");
+        assert!(out.contains("import type { Point } from \"./geo.js\";"), "{path}: {out}");
+        assert!(out.contains("a: Point;"), "{path}: {out}");
+
+        let api = file_of(&req, "api");
+        assert!(api.contains("import type { Line } from \"./shared/shapes.js\";"), "{api}");
+    }
+}
+
+#[test]
+fn provenance_names_the_dependency_a_schema_is_in() {
+    let mut req = package_with_a_dependency(vec![
+        import("geo::Point", None),
+        struct_with("Line", vec![field("a", "Point")]),
+    ]);
+    // Without its name in `dependencies`, provenance is what says so.
+    req.dependencies = vec![];
+    req.provenance = [
+        ("api".to_string(), comline_codegen::protocol::Provenance::Own),
+        ("shared::geo".to_string(), comline_codegen::protocol::Provenance::Dependency("shared".into())),
+        ("shared::shapes".to_string(), comline_codegen::protocol::Provenance::Dependency("shared".into())),
+    ]
+    .into();
+    let out = file_of(&req, "shared/shapes");
+    assert!(out.contains("import type { Point } from \"./geo.js\";"), "{out}");
+}
+
+#[test]
+fn a_type_named_by_its_full_path_is_imported() {
+    // No `use`: the type is named `shared::geo::Point` where it's used.
+    let req = package_with_a_dependency(vec![
+        struct_with("Line", vec![field("a", "shared::geo::Point"), field("b", "geo::Point[]")]),
+    ]);
+    let out = file_of(&req, "shared/shapes");
+    assert!(out.contains("import { PointLayout } from \"./geo.js\";"), "{out}");
+    assert!(out.contains("import type { Point } from \"./geo.js\";"), "{out}");
+    assert!(out.contains("a: Point;"), "{out}");
+    assert!(out.contains("b: Point[];"), "{out}");
+    assert!(!out.contains("::"), "{out}");
+}
+
+#[test]
+fn a_type_named_by_its_full_path_keeps_clear_of_a_name_the_schema_declares() {
+    let req = package_with_a_dependency(vec![
+        struct_with("Point", vec![field("x", "u32")]),
+        struct_with("Line", vec![field("a", "geo::Point"), field("b", "Point")]),
+    ]);
+    let out = file_of(&req, "shared/shapes");
+    assert!(out.contains("Point as shared_geo_Point"), "{out}");
+    assert!(out.contains("a: shared_geo_Point;"), "{out}");
+    assert!(out.contains("b: Point;"), "{out}");
+}
+
 // ── external std ───────────────────────────────────────────────────────────
 
 /// A package whose own schema uses a std type, with std present as it always
