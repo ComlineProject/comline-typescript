@@ -488,7 +488,7 @@ fn derived_names(
                     format!("{proto}Dispatcher"),
                     format!("protocol `{proto}`'s dispatcher"),
                 ));
-                if connections::on_connection_among(schemas, packages, parameters) {
+                if connections::on_connection_among(schemas, packages, wire, parameters) {
                     any_connection = true;
                     derived.push(Derived::new(
                         format!("{proto}Sender"),
@@ -608,7 +608,7 @@ fn schema_source(
                 ..
             }) => {
                 // `facts::check` has vouched for every protocol that needs facts.
-                let addressing = connections::on_connection_among(schemas, req.packages(), parameters)
+                let addressing = connections::on_connection_among(schemas, req.packages(), &req.wire, parameters)
                     .then(|| {
                         comline_codegen::facts::addressing_in(
                             req,
@@ -648,7 +648,7 @@ fn schema_source(
 
     // Which envelopes the protocols in this file reach for: the lockstep ones
     // only, since a protocol on a connection names none of its own.
-    let on_connection = |parameters: &[FrozenUnit]| connections::on_connection_among(schemas, req.packages(), parameters);
+    let on_connection = |parameters: &[FrozenUnit]| connections::on_connection_among(schemas, req.packages(), &req.wire, parameters);
     let picks: Vec<EnvelopeChoice> = units
         .iter()
         .filter_map(|u| match u {
@@ -1174,7 +1174,7 @@ struct EmittedConnection {
 }
 
 fn package_connection(req: &GenerateRequest, emitted: &[(String, Vec<FrozenUnit>)]) -> Option<EmittedConnection> {
-    let package = connections::package_connection_among(&req.schemas, req.packages()).ok()??;
+    let package = connections::package_connection_among(&req.schemas, req.packages(), &req.wire).ok()??;
     let emitted_only = |side: &[connections::Provided]| -> Vec<connections::Provided> {
         side.iter().filter(|p| emitted.iter().any(|(ns, _)| *ns == p.namespace)).cloned().collect()
     };
@@ -1203,7 +1203,7 @@ fn constants_of(units: &[FrozenUnit], req: &GenerateRequest) -> Constants {
         if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = unit {
             constants.format |= !writes_json(parameters, &req.wire);
             constants.connection_hash |=
-                connections::on_connection_among(&req.schemas, req.packages(), parameters);
+                connections::on_connection_among(&req.schemas, req.packages(), &req.wire, parameters);
         }
     }
     constants
@@ -1637,7 +1637,7 @@ fn entry_points(
     for (namespace, units) in emitted {
         for unit in units {
             let FrozenUnit::Protocol(unit_items::Protocol { name, parameters, functions, .. }) = unit else { continue };
-            let lockstep = !connections::on_connection_among(&req.schemas, req.packages(), parameters);
+            let lockstep = !connections::on_connection_among(&req.schemas, req.packages(), &req.wire, parameters);
             if !lockstep || !functions.iter().any(|f| matches!(f, FrozenUnit::Function(unit_items::Function { .. }))) {
                 continue;
             }

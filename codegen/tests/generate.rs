@@ -469,6 +469,7 @@ fn stating(grammar: Option<&str>, calls: &str) -> comline_codegen::protocol::Wir
         version: Some("^0.2.0".into()),
         grammar: grammar.map(str::to_string),
         calls: Some(calls.to_string()),
+        ..Default::default()
     }
 }
 
