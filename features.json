@@ -86,6 +86,11 @@
       "title": "`external_std`"
     },
     {
+      "description": "`[generate] dependencies = \"link\"`: each dependency referenced as its own package, not inlined",
+      "id": "linked-dependencies",
+      "title": "linked dependencies"
+    },
+    {
       "description": "`[generate] validate_on_decode`: decoding runs the checks",
       "id": "validate-on-decode",
       "title": "`validate_on_decode`"
@@ -396,6 +401,15 @@
           "since": null,
           "state": "supported",
           "tracking": null
+        },
+        "linked-dependencies": {
+          "note": "a dependency is inlined: no npm package of its own to depend on yet",
+          "proven_by": [
+            "linked_dependency"
+          ],
+          "since": null,
+          "state": "unsupported",
+          "tracking": "generation#175"
         },
         "nested-namespaces": {
           "note": null,
