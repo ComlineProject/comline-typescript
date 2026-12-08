@@ -53,11 +53,12 @@ use comline_codegen::collisions::{self, Derived};
 use comline_codegen::modules::{NamespaceTree, TreeLayout};
 use comline_codegen::naming::{camel, pascal, screaming_snake};
 use comline_codegen::stdlib::{self, is_std_namespace};
-use comline_codegen::symbols::{error_names, SymbolTable, UseTracker};
+use comline_codegen::symbols::{error_names, Origin, SymbolTable, UseTracker};
 use comline_codegen::wire::type_of;
 use comline_codegen::validation::{Validation, Value};
 
 use crate::ident::{ident, is_reserved, method_ident};
+use crate::imports;
 use comline_codegen::protocol::{WireMapping, Packages};
 use comline_codegen::{GenerateRequest, GeneratedFile, Mode, PackageMeta};
 
@@ -552,7 +553,7 @@ fn schema_source(
 ) -> String {
     let schemas = &req.schemas;
     let wire = &req.wire;
-    let types = TypeMapper::new(units, schemas, external_std);
+    let types = TypeMapper::new(namespace, units, req, external_std);
     let errors = error_names(units);
 
     // The declarations, built before the headers: rendering them is what
@@ -2311,6 +2312,13 @@ fn protocol(
 /// alternative is a `&mut` parameter on each of them for no gain.
 struct TypeMapper {
     uses: UseTracker,
+    /// Which schema a path names, for a type named by its full path.
+    resolver: imports::Resolver,
+    /// The schema this file is.
+    namespace: String,
+    /// Types named by their full path with no `use` (`shared::geo::Point`),
+    /// by that path: the name the file binds each to, and where it's from.
+    qualified: RefCell<BTreeMap<String, (String, Origin)>>,
     /// Whether a std namespace resolves to `@comline/std` instead of a file
     /// in this package.
     external_std: bool,
@@ -2330,15 +2338,15 @@ struct TypeMapper {
 }
 
 impl TypeMapper {
-    fn new(
-        units: &[FrozenUnit],
-        schemas: &[(String, Vec<FrozenUnit>)],
-        external_std: bool,
-    ) -> Self {
+    fn new(namespace: &str, units: &[FrozenUnit], req: &GenerateRequest, external_std: bool) -> Self {
+        // Each import as the schema it names is spelled in the request: in a
+        // dependency's schema, it's written relative to the dependency.
+        let resolver = imports::Resolver::new(req, namespace);
+        let resolved = resolver.imports_resolved(units);
         // With `external_std`, std is nameable even though no file is
         // emitted for it - the one case where a namespace resolves without
         // being in the output.
-        let table = SymbolTable::with_external(units, schemas, |namespace| {
+        let table = SymbolTable::with_external(&resolved, &req.schemas, |namespace| {
             external_std && is_std_namespace(namespace)
         });
         let taken = units
@@ -2359,6 +2367,9 @@ impl TypeMapper {
             .collect();
         Self {
             uses: UseTracker::new(table),
+            resolver,
+            namespace: namespace.to_string(),
+            qualified: RefCell::default(),
             external_std,
             layouts: RefCell::new(BTreeSet::new()),
             declares_layouts: Cell::new(false),
@@ -2410,7 +2421,7 @@ impl TypeMapper {
         match ty {
             TypeRef::Primitive(p) => format!("\"{}\"", primitive_layout(*p)),
             TypeRef::Named(name) => {
-                self.uses.resolve(name);
+                let name = self.named(name);
                 self.layouts.borrow_mut().insert(name.clone());
                 if lazy {
                     format!("() => {name}Layout")
@@ -2465,6 +2476,37 @@ impl TypeMapper {
         self.checks.borrow().iter().copied().collect()
     }
 
+    /// The name this file writes for the type `name`, recording what it
+    /// reached for: the name an import binds, a type named by its full path
+    /// (`shared::geo::Point`) by the name it's imported as, or the schema's
+    /// own.
+    fn named(&self, name: &str) -> String {
+        if self.uses.resolve(name).is_some() || !name.contains("::") {
+            return name.to_string();
+        }
+        if let Some((bound, _)) = self.qualified.borrow().get(name) {
+            return bound.clone();
+        }
+        let Some(origin) = self.resolver.resolve(name) else {
+            return name.to_string();
+        };
+        if origin.namespace == self.namespace {
+            return origin.declared;
+        }
+
+        // By the name it declares, unless the file has that name for
+        // something else; then by its path.
+        let mut qualified = self.qualified.borrow_mut();
+        let free = !self.taken.contains(&ident(&origin.declared))
+            && !qualified.values().any(|(bound, other)| *bound == origin.declared && *other != origin);
+        let bound = match free {
+            true => origin.declared.clone(),
+            false => format!("{}_{}", origin.namespace.replace('/', "_"), origin.declared),
+        };
+        qualified.insert(name.to_string(), (bound.clone(), origin));
+        bound
+    }
+
     /// `import type` lines for every imported name the rendering reached for,
     /// one per source module, relative to `namespace`.
     fn import_header(&self, namespace: &str) -> String {
@@ -2472,7 +2514,9 @@ impl TypeMapper {
         // stable. `reached` has already dropped anything resolving back to
         // this schema, which would otherwise be a circular self-import.
         let mut by_module: BTreeMap<String, BTreeSet<(String, String)>> = BTreeMap::new();
-        for (bound, origin) in self.uses.reached(namespace) {
+        let qualified = self.qualified.borrow();
+        let qualified = qualified.values().filter(|(_, origin)| origin.namespace != namespace).cloned();
+        for (bound, origin) in self.uses.reached(namespace).into_iter().chain(qualified) {
             by_module
                 .entry(origin.namespace)
                 .or_default()
@@ -2535,10 +2579,7 @@ impl TypeMapper {
             // Resolving is what records the name for the header; the emitted
             // name is the same either way (the binding, aliased or not),
             // because an alias is this schema's own name for it.
-            TypeRef::Named(name) => {
-                self.uses.resolve(name);
-                ident(name)
-            }
+            TypeRef::Named(name) => ident(&self.named(name)),
             // TypeScript has no fixed-length array short of a tuple, so `T[N]`
             // is `T[]` too. A union element needs its parentheses.
             TypeRef::Array { element, .. } => match **element {

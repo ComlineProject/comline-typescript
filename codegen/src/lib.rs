@@ -11,6 +11,7 @@
 
 mod generator;
 mod ident;
+mod imports;
 
 use comline_codegen::docs::{DocsTable, Topic};
 use comline_codegen::features::{Feature, Support, SupportTable};
