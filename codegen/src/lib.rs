@@ -69,6 +69,11 @@ pub const SUPPORT: SupportTable = &[
     (Feature::NestedNamespaces, Support::supported()),
     (Feature::LibMode, Support::supported()),
     (Feature::ExternalStd, Support::supported()),
+    (
+        Feature::LinkedDependencies,
+        Support::unsupported("a dependency is inlined: no npm package of its own to depend on yet")
+            .tracked("generation#175"),
+    ),
     (Feature::EnvelopeJsonRpc, Support::supported()),
     (Feature::HandshakeNone, Support::supported()),
     (Feature::EnvelopeCall3, Support::supported()),

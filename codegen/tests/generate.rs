@@ -23,6 +23,7 @@ fn code_req(schemas: &[(String, Vec<FrozenUnit>)]) -> GenerateRequest {
         facts: None,
         dependencies: vec![],
         provenance: Default::default(),
+        linked: Default::default(),
     }
 }
 
@@ -43,6 +44,7 @@ fn lib_req(schemas: &[(String, Vec<FrozenUnit>)]) -> GenerateRequest {
         facts: None,
         dependencies: vec![],
         provenance: Default::default(),
+        linked: Default::default(),
     }
 }
 

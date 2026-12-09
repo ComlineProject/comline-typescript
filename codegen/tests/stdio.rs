@@ -40,6 +40,7 @@ fn request(fx: &Fixture, version: &str) -> GenerateRequest {
         facts: None,
         dependencies: fx.dependencies.iter().map(|d| d.to_string()).collect(),
         provenance: Default::default(),
+        linked: Default::default(),
     }
 }
 

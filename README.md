@@ -86,6 +86,7 @@ with the fixtures that prove each claim, is in [`FEATURES.md`](FEATURES.md)
 | nested namespaces <br><sub>`nested-namespaces`</sub> | ✅ supported |
 | `lib` mode <br><sub>`lib-mode`</sub> | ✅ supported |
 | `external_std` <br><sub>`external-std`</sub> | ✅ supported |
+| linked dependencies <br><sub>`linked-dependencies`</sub> | ❌ unsupported: a dependency is inlined: no npm package of its own to depend on yet (generation#175) |
 | `validate_on_decode` <br><sub>`validate-on-decode`</sub> | ⚪ ignored: no checks are generated to run on decode yet (core#96) |
 | JSON-RPC envelope <br><sub>`envelope-jsonrpc`</sub> | ✅ supported |
 | no handshake <br><sub>`handshake-none`</sub> | ✅ supported |

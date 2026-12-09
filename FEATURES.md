@@ -23,6 +23,7 @@ What the typescript generator implements, and the conformance fixtures that prov
 | nested namespaces <br><sub>`nested-namespaces`</sub> | ✅ supported <br><sub>proven by `nested_namespace`, `external_std`, `validators` +6 more</sub> |
 | `lib` mode <br><sub>`lib-mode`</sub> | ✅ supported <br><sub>proven by `nested_namespace`, `external_std`</sub> |
 | `external_std` <br><sub>`external-std`</sub> | ✅ supported <br><sub>proven by `external_std`</sub> |
+| linked dependencies <br><sub>`linked-dependencies`</sub> | ❌ unsupported: a dependency is inlined: no npm package of its own to depend on yet (generation#175) <br><sub>proven by `linked_dependency`</sub> |
 | `validate_on_decode` <br><sub>`validate-on-decode`</sub> | ⚪ ignored: no checks are generated to run on decode yet (core#96) <br><sub>proven by `validators_on_decode`</sub> |
 | JSON-RPC envelope <br><sub>`envelope-jsonrpc`</sub> | ✅ supported <br><sub>proven by `envelope_jsonrpc`, `connections_jsonrpc`</sub> |
 | no handshake <br><sub>`handshake-none`</sub> | ✅ supported <br><sub>proven by `handshake_none`</sub> |
