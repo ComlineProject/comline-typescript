@@ -1,5 +1,5 @@
 {
-  "commit": "137ea4b31108575119958e019d6f10a1be6e470c",
+  "commit": "0583de1a84e5f604489bbd8fe55fc80108fc106f",
   "format": 1,
   "subjects": [
     {
@@ -230,6 +230,14 @@
           ],
           "state": "supported",
           "tracking": null
+        },
+        "linked-dependencies": {
+          "note": "a dependency is inlined: no npm package of its own to depend on yet",
+          "proven_by": [
+            "linked_dependency"
+          ],
+          "state": "unsupported",
+          "tracking": "generation#175"
         },
         "nested-namespaces": {
           "note": null,
