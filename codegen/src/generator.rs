@@ -70,8 +70,8 @@ type Wire = BTreeMap<String, WireMapping>;
 /// generated `lib` package declares this range and expects it resolvable
 /// (`npm link`, a local registry, or a future publish). See
 /// `ComlineProject/comline-typescript/runtime`.
-const RUNTIME_PACKAGE: &str = "@comline/runtime";
-const RUNTIME_VERSION: &str = "^0.1.0";
+pub(crate) const RUNTIME_PACKAGE: &str = "@comline/runtime";
+pub(crate) const RUNTIME_VERSION: &str = "^0.1.0";
 
 /// `std`'s own pre-generated bindings, referenced instead of inlined when
 /// `external_std` is on — the npm counterpart of `comline_std`.
@@ -80,8 +80,8 @@ const RUNTIME_VERSION: &str = "^0.1.0";
 /// install from a repository subdirectory, and `@comline/std` lives in
 /// `comline-typescript/std-extra/`. So, like [`RUNTIME_PACKAGE`], this
 /// resolves once published and through `npm link` until then.
-const STD_PACKAGE: &str = "@comline/std";
-const STD_VERSION: &str = "^0.1.0";
+pub(crate) const STD_PACKAGE: &str = "@comline/std";
+pub(crate) const STD_VERSION: &str = "^0.1.0";
 
 pub fn generate_typescript(req: &GenerateRequest) -> Result<Vec<GeneratedFile>> {
     // What this generator can't render at all is refused up front, every use
@@ -222,6 +222,21 @@ pub fn generate_typescript(req: &GenerateRequest) -> Result<Vec<GeneratedFile>> 
                     path: PathBuf::from(format!("src/{WIRE_MODULE}.ts")),
                     contents: wire_module(&header, req, constants, codec),
                 });
+            }
+            // How the package was generated, which a package linking it
+            // checks (generation#180).
+            {
+                let root = sources
+                    .iter_mut()
+                    .find(|f| f.path == std::path::Path::new("src/index.ts"))
+                    .ok_or_else(|| eyre::eyre!("no root barrel to put the generation fingerprint in"))?;
+                root.contents.push_str(&format!(
+                    "\n/** How this package was generated: the generator, its API revision and the\n \
+                     * options that shape its types. A package linking this one checks it, beside\n \
+                     * each schema's `IR_HASH`. */\n\
+                     export const GENERATION_FINGERPRINT = {}n;\n",
+                    crate::generator_for(&req.target.language).fingerprint(req).hex()
+                ));
             }
             // What the package's entry says to start from.
             if let Some(entry) = entry_points(req, emitted, connection.as_ref()) {

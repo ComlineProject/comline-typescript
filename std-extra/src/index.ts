@@ -2,3 +2,8 @@
 
 export * as http from "./http.js";
 export * as validators from "./validators.js";
+
+/** How this package was generated: the generator, its API revision and the
+ * options that shape its types. A package linking this one checks it, beside
+ * each schema's `IR_HASH`. */
+export const GENERATION_FINGERPRINT = 0xf29a89a36b1b14a4n;

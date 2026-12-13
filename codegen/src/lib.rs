@@ -106,17 +106,50 @@ pub const DOCS: DocsTable = &[(
     "https://comlineproject.github.io/docs/languages/typescript/connections/#when-theyre-generated",
 )];
 
+/// What this generator bumps when its output for the same request changes
+/// shape, so packages it generated before can't be taken as matching
+/// (generation#180). A release that leaves the output alone keeps it.
+pub const API_REVISION: u32 = 1;
+
+/// The parts of its generation fingerprint beyond the request's options:
+/// the `@comline/runtime` range a package it generates depends on, and the
+/// `@comline/std` one when it references std there (`external_std`).
+/// `@comline/std` itself is generated without `external_std`.
+fn parts(req: &comline_codegen::GenerateRequest) -> std::collections::BTreeMap<String, String> {
+    let mut parts = std::collections::BTreeMap::from([(
+        generator::RUNTIME_PACKAGE.to_string(),
+        generator::RUNTIME_VERSION.to_string(),
+    )]);
+    if req.external_std {
+        parts.insert(generator::STD_PACKAGE.to_string(), generator::STD_VERSION.to_string());
+    }
+    parts
+}
+
+/// The TypeScript generator, as it registers under `typescript`.
+pub const GENERATOR: Generator = Generator {
+    language: "typescript",
+    ext: "ts",
+    generate: generate_typescript,
+    support: SUPPORT,
+    versions: VERSIONS,
+    docs: DOCS,
+    api_revision: API_REVISION,
+    parts,
+};
+
+/// [`GENERATOR`] under the name a target declared it by, `typescript` or
+/// `ts`: what its fingerprint names, as the registry's answer does.
+pub(crate) fn generator_for(language: &str) -> Generator {
+    match language {
+        "ts" => Generator { language: "ts", ..GENERATOR },
+        _ => GENERATOR,
+    }
+}
+
 /// Contribute the TypeScript generator to a CLI's [`Registry`](comline_codegen::Registry),
 /// as `typescript` and `ts`.
 pub fn register(registry: &mut comline_codegen::Registry) {
-    for language in ["typescript", "ts"] {
-        registry.register(Generator {
-            language,
-            ext: "ts",
-            generate: generate_typescript,
-            support: SUPPORT,
-            versions: VERSIONS,
-            docs: DOCS,
-        });
-    }
+    registry.register(GENERATOR);
+    registry.register(generator_for("ts"));
 }
