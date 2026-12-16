@@ -4,7 +4,9 @@ name: Nightly differential tests
 # many more runs than a pull request's. A failure opens an issue, or comments
 # on the open one with the same title, rather than blocking anything.
 # Each run, pass or fail, also writes `typescript.fuzz.json` (each property's
-# verdict) and commits it to the `reports` branch, which the Observatory reads.
+# verdict). A push to `main` that touches what the tests cover (or a manual
+# run) commits it to the `reports` branch, which the Observatory reads, so
+# each version is a change to the code; the nightly run doesn't.
 #
 # Three jobs, so the one that runs the repository's code and its dependencies
 # holds a read-only token: `properties` runs the tests; `publish` (the only
@@ -12,6 +14,18 @@ name: Nightly differential tests
 # issues) reports a divergence.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "runtime/src/**"
+      - "runtime/test/**"
+      - "runtime/core/**"
+      - "runtime/scripts/prop-verdicts.mjs"
+      - "runtime/known-divergences.json"
+      - "runtime/package.json"
+      - "runtime/package-lock.json"
+      - "runtime/tsconfig*.json"
+      - ".github/workflows/nightly.yml"
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
@@ -111,7 +125,7 @@ jobs:
   publish:
     name: publish the report
     needs: properties
-    if: ${{ !cancelled() && needs.properties.outputs.report == 'success' }}
+    if: ${{ !cancelled() && needs.properties.outputs.report == 'success' && github.event_name != 'schedule' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
