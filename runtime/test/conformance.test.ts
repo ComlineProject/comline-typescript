@@ -91,7 +91,7 @@ test("TypeScript runtime support is proven by the wire vectors", () => {
     if (!features.some((f) => f.id === id)) problems.push(`support claims unknown feature \`${id}\``);
   }
 
-  const proven: Record<string, Claim & { proven_by: string[] }> = {};
+  const proven: Record<string, Claim & { level?: "passes"; proven_by: string[]; failing: string[] }> = {};
   for (const { id } of [...features].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const claim = support.support[id];
     if (!claim) {
@@ -138,12 +138,18 @@ test("TypeScript runtime support is proven by the wire vectors", () => {
         problems.push(`\`${id}\` lists \`${failing}\` as failing, but has no such case`);
       }
     }
-    proven[id] = { ...claim, proven_by: provenBy };
+    // Every case of a supported feature passed, or there's a problem above:
+    // the ladder's first level.
+    const level = claim.state === "supported" ? { level: "passes" as const } : {};
+    proven[id] = { ...claim, ...level, proven_by: provenBy, failing: claim.failing ?? [] };
   }
 
   assert.deepEqual(problems, []);
 
-  const wanted = `${JSON.stringify({ runtime: support.runtime, support: proven }, null, 2)}\n`;
+  // A langsframew claims report, as specification 0.19 defines it: one
+  // subject, this runtime.
+  const report = { format: 1, subjects: [{ name: support.runtime, claims: proven }] };
+  const wanted = `${JSON.stringify(report, null, 2)}\n`;
   if (process.env.CONFORMANCE_BLESS) {
     writeFileSync(REPORT, wanted);
   } else {

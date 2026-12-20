@@ -66,7 +66,9 @@ and speak the same request and response bytes.
   unsupported.
 - `test/conformance.test.ts` proves each claim against the vectors, and writes
   [`conformance-report.json`](conformance-report.json) with the cases proving
-  it. The docs' language reference is rendered from the report.
+  it: a langsframew claims report (specification 0.19), each supported claim
+  at level `passes`. The Observatory reads it, and the docs' language
+  reference is rendered from it.
 - The vectors and profiles are vendored in `test/conformance/` at the
   specification commit in `SPEC_REV`. CI checks that the copy is unedited.
 - `test/conformance-server.ts` serves the conformance stdio ops protocol (the
