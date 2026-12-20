@@ -1,11 +1,12 @@
 {
-  "commit": "0583de1a84e5f604489bbd8fe55fc80108fc106f",
+  "commit": "860ad921265519f850598eb9ffb0a575efe86e0c",
   "format": 1,
   "subjects": [
     {
       "claims": {
         "arrays": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "optional_and_arrays",
             "type_refs",
@@ -18,35 +19,35 @@
             "bounds",
             "dependency_imports"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "async": {
+          "failing": [],
           "note": "handlers and senders always return Promises: the output is async either way",
           "proven_by": [
             "connections_async"
           ],
-          "state": "ignored",
-          "tracking": null
+          "state": "ignored"
         },
         "bounds": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "bounds"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "chars": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "chars"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "connections": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "protocol",
             "error_shapes",
@@ -65,30 +66,30 @@
             "nested_protocol",
             "connections_subset"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "constants": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "constant",
             "shapes",
             "validators",
             "validators_on_decode"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "enums": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "enum_basic"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "envelope-call3": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "envelope_call3",
             "handshake_2",
@@ -98,38 +99,39 @@
             "nested_protocol",
             "connections_subset"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "envelope-jsonrpc": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "envelope_jsonrpc",
             "connections_jsonrpc"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "errors": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "protocol",
             "error_shapes",
             "lockstep",
             "format_json"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "external-std": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "external_std"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "fixed-arrays": {
+          "failing": [],
+          "level": "generates",
           "note": "rendered as `T[]`: the length isn't part of the type",
           "proven_by": [
             "shapes",
@@ -139,14 +141,15 @@
           "tracking": "comline-typescript#184"
         },
         "format-json": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "format_json"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "format-msgpack": {
+          "failing": [],
           "note": "`@comline/runtime` has no MessagePack codec yet",
           "proven_by": [
             "format_msgpack"
@@ -155,7 +158,8 @@
           "tracking": "comline-typescript#182"
         },
         "format-packed": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "protocol",
             "error_shapes",
@@ -173,11 +177,11 @@
             "nested_protocol",
             "connections_subset"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "handshake-2": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "handshake_2",
             "connections_default",
@@ -186,19 +190,19 @@
             "nested_protocol",
             "connections_subset"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "handshake-none": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "handshake_none"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "imports": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "cross_schema",
             "import_alias",
@@ -211,10 +215,11 @@
             "dependency_and_own_protocols",
             "dependency_imports"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "large-fixed-arrays-nested": {
+          "failing": [],
+          "level": "generates",
           "note": "rendered as `T[]`: the length isn't part of the type",
           "proven_by": [
             "large_fixed_arrays_nested"
@@ -223,15 +228,16 @@
           "tracking": "comline-typescript#184"
         },
         "lib-mode": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "nested_namespace",
             "external_std"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "linked-dependencies": {
+          "failing": [],
           "note": "a dependency is inlined: no npm package of its own to depend on yet",
           "proven_by": [
             "linked_dependency"
@@ -240,7 +246,8 @@
           "tracking": "generation#175"
         },
         "nested-namespaces": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "nested_namespace",
             "external_std",
@@ -252,11 +259,11 @@
             "connections_subset",
             "dependency_imports"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "optional-fields": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "optional_and_arrays",
             "type_refs",
@@ -268,11 +275,11 @@
             "bounds",
             "dependency_imports"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "protocols": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "protocol",
             "error_shapes",
@@ -293,11 +300,11 @@
             "nested_protocol",
             "connections_subset"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "structs": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "primitives",
             "optional_and_arrays",
@@ -322,40 +329,40 @@
             "nested_protocol",
             "dependency_imports"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "throws": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "protocol",
             "error_shapes",
             "lockstep",
             "format_json"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "type-aliases": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "validators",
             "validators_on_decode",
             "unions",
             "bounds"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "unions": {
-          "note": null,
+          "failing": [],
+          "level": "generates",
           "proven_by": [
             "unions"
           ],
-          "state": "supported",
-          "tracking": null
+          "state": "supported"
         },
         "validate-on-decode": {
+          "failing": [],
           "note": "no checks are generated to run on decode yet",
           "proven_by": [
             "validators_on_decode"
@@ -364,6 +371,7 @@
           "tracking": "core#96"
         },
         "validators": {
+          "failing": [],
           "note": "the types are generated; the checks aren't run yet",
           "proven_by": [
             "validators",
@@ -373,7 +381,14 @@
           "tracking": "core#96"
         }
       },
-      "name": "typescript"
+      "name": "typescript",
+      "version": "5.0",
+      "versions": {
+        "changes": [],
+        "floor": "5.0",
+        "forward_compatible": false,
+        "verified_up_to": "5.9"
+      }
     }
   ]
 }
