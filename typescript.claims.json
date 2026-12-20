@@ -1,10 +1,12 @@
 {
-  "commit": "c27d489219d3b9ce1dfe49ce3c915a1e9267035d",
+  "commit": "87992875269c1c2a858e10d9feb9162d32bc632e",
   "format": 1,
   "subjects": [
     {
       "claims": {
         "envelope-call1": {
+          "failing": [],
+          "level": "passes",
           "proven_by": [
             "envelope-call1/request",
             "envelope-call1/request-large-id",
@@ -22,6 +24,8 @@
           "state": "supported"
         },
         "envelope-call2": {
+          "failing": [],
+          "level": "passes",
           "proven_by": [
             "envelope-call2/request",
             "envelope-call2/request-two-byte-protocol",
@@ -43,6 +47,8 @@
           "state": "supported"
         },
         "envelope-call3": {
+          "failing": [],
+          "level": "passes",
           "proven_by": [
             "envelope-call3/request",
             "envelope-call3/request-two-byte-protocol",
@@ -67,6 +73,8 @@
           "state": "supported"
         },
         "envelope-jsonrpc": {
+          "failing": [],
+          "level": "passes",
           "proven_by": [
             "envelope-jsonrpc/request",
             "envelope-jsonrpc/request-large-id",
@@ -239,12 +247,15 @@
           "tracking": "comline-typescript#57"
         },
         "format-msgpack": {
+          "failing": [],
           "note": "JSON and comline.packed@1 ship",
           "proven_by": [],
           "state": "unsupported",
           "tracking": "comline-typescript#182"
         },
         "format-packed": {
+          "failing": [],
+          "level": "passes",
           "proven_by": [
             "format-packed/bool-true",
             "format-packed/bool-false",
@@ -360,6 +371,8 @@
           "state": "supported"
         },
         "handshake-1": {
+          "failing": [],
+          "level": "passes",
           "proven_by": [
             "handshake-1/json-call1",
             "handshake-1/msgpack-call1",
@@ -379,12 +392,15 @@
           "state": "supported"
         },
         "handshake-2": {
+          "failing": [],
           "note": "Handshake2 runs on the Comline core (ABI 0.3), whose C and Node replays in the runtime repo prove these vectors; this harness doesn't drive the core's steps itself yet",
           "proven_by": [],
           "state": "unsupported",
           "tracking": "specification#25"
         },
         "name-hash": {
+          "failing": [],
+          "level": "passes",
           "proven_by": [
             "name-hash/empty",
             "name-hash/json@1",
@@ -399,6 +415,8 @@
           "state": "supported"
         },
         "outcome": {
+          "failing": [],
+          "level": "passes",
           "proven_by": [
             "outcome/ok",
             "outcome/ok-empty",
@@ -412,24 +430,28 @@
           "state": "supported"
         },
         "sizes-json": {
+          "failing": [],
           "note": "no exact encoded size or upper bound yet: the encoder doesn't report how many bytes a value takes",
           "proven_by": [],
           "state": "unsupported",
           "tracking": "comline-typescript#162"
         },
         "sizes-msgpack": {
+          "failing": [],
           "note": "no exact encoded size yet, and msgpack@1 itself doesn't ship",
           "proven_by": [],
           "state": "unsupported",
           "tracking": "comline-typescript#162"
         },
         "sizes-packed": {
+          "failing": [],
           "note": "no exact encoded size yet: the encoders don't report how many bytes a value takes",
           "proven_by": [],
           "state": "unsupported",
           "tracking": "comline-typescript#162"
         },
         "stream": {
+          "failing": [],
           "note": "no length-prefixed framing or frame limit yet: the transports are message-oriented",
           "proven_by": [],
           "state": "unsupported",
