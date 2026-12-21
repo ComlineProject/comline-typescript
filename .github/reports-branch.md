@@ -19,7 +19,15 @@ from this branch's history:
   `runtime/src/`, from the same workflow.
 - `typescript.fuzz.json`: the nightly property tests against the Rust
   reference, from `.github/workflows/nightly.yml`.
+- `typescript.claims.json` and `typescript-codegen.claims.json`: the runtime's
+  conformance claims against the specification's wire features
+  (`runtime/conformance-report.json` on `main`) and the generator's against
+  its `codegen.json` (`features.json` on `main`), each with the commit it
+  measured, from `.github/workflows/reports.yml` on every push to `main`.
+  Format: langsframew's claims report. Their versions before 2026-12-21 were
+  backfilled once from those files' history on `main`, converted from the
+  runtime and generator shapes langsframew no longer reads.
 
 Each report names the `main` commit it measured. Every publish is one commit
 here, so `git log -- typescript.bench.json` is the series. The publishing
-action is `ComlineProject/observatory/.github/actions/publish-report`.
+action is langsframew's `publish-report`.

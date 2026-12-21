@@ -1,6 +1,7 @@
 name: Reports
 
-# Size and coverage reports for the Observatory: the runtime package as
+# Size, coverage and conformance claims reports for the Observatory: the
+# runtime package as
 # shipped (npm pack, plus its built entry file) and the line/function/branch
 # coverage of its own tests, the property tests included (they compare against
 # the Rust reference, built as in ci.yml, at the default PR run count). On every
@@ -126,8 +127,16 @@ jobs:
         with:
           name: reports
           path: reports
+      # The conformance claims reports, which CI holds to each commit: the
+      # runtime's (runtime/conformance-report.json) and the generator's
+      # (features.json), named with the commit they measured, as publishing
+      # requires.
+      - name: Claims reports
+        run: |
+          jq --arg commit "$GITHUB_SHA" '.commit = $commit' runtime/conformance-report.json > reports/typescript.claims.json
+          jq --arg commit "$GITHUB_SHA" '.commit = $commit' features.json > reports/typescript-codegen.claims.json
       - uses: Kinflou/langsframew/.github/actions/publish-report@2637d7d2365be4631e1484ae30772f10634b81e9 # v0.7.0
         with:
-          reports: reports/typescript.size.json reports/typescript.coverage.json
+          reports: reports/typescript.size.json reports/typescript.coverage.json reports/typescript.claims.json reports/typescript-codegen.claims.json
           readme: .github/reports-branch.md
           dry-run: ${{ github.ref != 'refs/heads/main' }}
