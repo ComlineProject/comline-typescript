@@ -1,5 +1,4 @@
 {
-  "commit": "860ad921265519f850598eb9ffb0a575efe86e0c",
   "format": 1,
   "subjects": [
     {
@@ -390,5 +389,6 @@
         "verified_up_to": "5.9"
       }
     }
-  ]
+  ],
+  "commit": "48cfc77245c37d1a7a349dc617ccefdaa00f7e3d"
 }

@@ -1,11 +1,11 @@
 {
-  "commit": "87992875269c1c2a858e10d9feb9162d32bc632e",
   "format": 1,
   "subjects": [
     {
+      "name": "typescript",
       "claims": {
         "envelope-call1": {
-          "failing": [],
+          "state": "supported",
           "level": "passes",
           "proven_by": [
             "envelope-call1/request",
@@ -21,10 +21,10 @@
             "envelope-call1/reject-response-without-outcome",
             "envelope-call1/accept-request-as-response"
           ],
-          "state": "supported"
+          "failing": []
         },
         "envelope-call2": {
-          "failing": [],
+          "state": "supported",
           "level": "passes",
           "proven_by": [
             "envelope-call2/request",
@@ -44,10 +44,10 @@
             "envelope-call2/reject-response-as-request",
             "envelope-call2/reject-request-as-response"
           ],
-          "state": "supported"
+          "failing": []
         },
         "envelope-call3": {
-          "failing": [],
+          "state": "supported",
           "level": "passes",
           "proven_by": [
             "envelope-call3/request",
@@ -70,10 +70,10 @@
             "envelope-call3/reject-response-as-request",
             "envelope-call3/reject-request-as-response"
           ],
-          "state": "supported"
+          "failing": []
         },
         "envelope-jsonrpc": {
-          "failing": [],
+          "state": "supported",
           "level": "passes",
           "proven_by": [
             "envelope-jsonrpc/request",
@@ -139,14 +139,16 @@
             "envelope-jsonrpc/reject-peer-refusal-other-version",
             "envelope-jsonrpc/reject-peer-refusal-repeated-id"
           ],
-          "state": "supported"
+          "failing": []
         },
         "format-json": {
+          "state": "partial",
+          "note": "decoding doesn't check enum variants or integer ranges",
+          "tracking": "comline-typescript#57",
           "failing": [
             "format-json/decode-unknown-variant",
             "format-json/decode-wider-integer-overflow"
           ],
-          "note": "decoding doesn't check enum variants or integer ranges",
           "proven_by": [
             "format-json/bool-true",
             "format-json/bool-false",
@@ -242,19 +244,17 @@
             "format-json/decode-fixed-array-long",
             "format-json/decode-array-of-options",
             "format-json/found-f64-exact-digits"
-          ],
-          "state": "partial",
-          "tracking": "comline-typescript#57"
+          ]
         },
         "format-msgpack": {
-          "failing": [],
-          "note": "JSON and comline.packed@1 ship",
-          "proven_by": [],
           "state": "unsupported",
-          "tracking": "comline-typescript#182"
+          "note": "JSON and comline.packed@1 ship",
+          "tracking": "comline-typescript#182",
+          "proven_by": [],
+          "failing": []
         },
         "format-packed": {
-          "failing": [],
+          "state": "supported",
           "level": "passes",
           "proven_by": [
             "format-packed/bool-true",
@@ -368,10 +368,10 @@
             "format-packed/decode-fixed-array-long",
             "format-packed/decode-array-of-options"
           ],
-          "state": "supported"
+          "failing": []
         },
         "handshake-1": {
-          "failing": [],
+          "state": "supported",
           "level": "passes",
           "proven_by": [
             "handshake-1/json-call1",
@@ -389,17 +389,17 @@
             "handshake-1/check-reject-format",
             "handshake-1/check-reject-envelope"
           ],
-          "state": "supported"
+          "failing": []
         },
         "handshake-2": {
-          "failing": [],
-          "note": "Handshake2 runs on the Comline core (ABI 0.3), whose C and Node replays in the runtime repo prove these vectors; this harness doesn't drive the core's steps itself yet",
-          "proven_by": [],
           "state": "unsupported",
-          "tracking": "specification#25"
+          "note": "Handshake2 runs on the Comline core (ABI 0.3), whose C and Node replays in the runtime repo prove these vectors; this harness doesn't drive the core's steps itself yet",
+          "tracking": "specification#25",
+          "proven_by": [],
+          "failing": []
         },
         "name-hash": {
-          "failing": [],
+          "state": "supported",
           "level": "passes",
           "proven_by": [
             "name-hash/empty",
@@ -412,10 +412,10 @@
             "name-hash/jsonrpc@1",
             "name-hash/com.acme.custom-format"
           ],
-          "state": "supported"
+          "failing": []
         },
         "outcome": {
-          "failing": [],
+          "state": "supported",
           "level": "passes",
           "proven_by": [
             "outcome/ok",
@@ -427,38 +427,38 @@
             "outcome/reject-unknown-tag",
             "outcome/reject-truncated-err"
           ],
-          "state": "supported"
+          "failing": []
         },
         "sizes-json": {
-          "failing": [],
-          "note": "no exact encoded size or upper bound yet: the encoder doesn't report how many bytes a value takes",
-          "proven_by": [],
           "state": "unsupported",
-          "tracking": "comline-typescript#162"
+          "note": "no exact encoded size or upper bound yet: the encoder doesn't report how many bytes a value takes",
+          "tracking": "comline-typescript#162",
+          "proven_by": [],
+          "failing": []
         },
         "sizes-msgpack": {
-          "failing": [],
-          "note": "no exact encoded size yet, and msgpack@1 itself doesn't ship",
-          "proven_by": [],
           "state": "unsupported",
-          "tracking": "comline-typescript#162"
+          "note": "no exact encoded size yet, and msgpack@1 itself doesn't ship",
+          "tracking": "comline-typescript#162",
+          "proven_by": [],
+          "failing": []
         },
         "sizes-packed": {
-          "failing": [],
-          "note": "no exact encoded size yet: the encoders don't report how many bytes a value takes",
-          "proven_by": [],
           "state": "unsupported",
-          "tracking": "comline-typescript#162"
+          "note": "no exact encoded size yet: the encoders don't report how many bytes a value takes",
+          "tracking": "comline-typescript#162",
+          "proven_by": [],
+          "failing": []
         },
         "stream": {
-          "failing": [],
-          "note": "no length-prefixed framing or frame limit yet: the transports are message-oriented",
-          "proven_by": [],
           "state": "unsupported",
-          "tracking": "comline-typescript#80"
+          "note": "no length-prefixed framing or frame limit yet: the transports are message-oriented",
+          "tracking": "comline-typescript#80",
+          "proven_by": [],
+          "failing": []
         }
-      },
-      "name": "typescript"
+      }
     }
-  ]
+  ],
+  "commit": "48cfc77245c37d1a7a349dc617ccefdaa00f7e3d"
 }
