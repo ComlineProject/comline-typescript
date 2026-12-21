@@ -129,7 +129,7 @@ jobs:
         with:
           name: typescript.fuzz.json
           path: reports
-      - uses: Kinflou/langsframew/.github/actions/publish-report@5cf2fc511fdbead4f7066ec6d2aebf28f0b51c00 # v0.3.1
+      - uses: Kinflou/langsframew/.github/actions/publish-report@2637d7d2365be4631e1484ae30772f10634b81e9 # v0.7.0
         with:
           reports: reports/typescript.fuzz.json
           readme: .github/reports-branch.md
