@@ -1,13 +1,16 @@
 name: CI
 
+# A branch is tested by its pull request, a draft included. Without the filter,
+# each push to one ran everything twice.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
-# A newer push to the same pull request supersedes this run; a branch's runs
+# A newer push to the same pull request supersedes this run; main's runs
 # queue instead.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
