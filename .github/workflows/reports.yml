@@ -1,17 +1,18 @@
 name: Reports
 
 # Size, coverage and conformance claims reports for the Observatory: the
-# runtime package as
-# shipped (npm pack, plus its built entry file) and the line/function/branch
-# coverage of its own tests, the property tests included (they compare against
-# the Rust reference, built as in ci.yml, at the default PR run count). On every
+# runtime package as shipped (npm pack, plus its built entry file) and the
+# line/function/branch coverage of its own tests, the property tests included
+# (they compare against the Rust reference, built as in ci.yml, at the default
+# PR run count). On every
 # push to `main` (and a manual run) the `publish` job commits them to the
-# `reports` branch; a manual run from another branch does a dry run of it. A
-# pull request runs the measuring job only when this workflow (or its helper
-# script) changes, and never the publish.
+# `reports` branch, and `publish claims` the runtime's claims, measured on each
+# target; a manual run from another branch does a dry run of both. A pull
+# request runs the measuring jobs only when this workflow (or its helper
+# script) changes, and never the publishing.
 #
-# Only `publish` can write, and it runs none of the repository's code: the
-# job that installs the dependencies and runs the tests has a read-only token.
+# Only those two can write, and they run none of the repository's code: the
+# jobs that install the dependencies and run the tests have a read-only token.
 
 on:
   pull_request:
@@ -106,6 +107,91 @@ jobs:
             typescript.coverage.json
           if-no-files-found: error
 
+  # The runtime's conformance claims, measured under Node on each target by the
+  # test that holds conformance-report.json to the vectors. A mismatch doesn't
+  # stop the job: the report names the failing cases, and ci.yml, which runs the
+  # same test on these platforms, is what fails. A run that ended early wrote no
+  # report, which does stop it.
+  claims:
+    name: claims (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-linux, os: ubuntu-24.04 }
+          - { target: aarch64-linux, os: ubuntu-24.04-arm }
+          - { target: aarch64-macos, os: macos-15 }
+          - { target: x86_64-windows, os: windows-2025 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.23.5
+          cache: npm
+          cache-dependency-path: runtime/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: runtime
+      - name: Conformance
+        continue-on-error: true
+        working-directory: runtime
+        env:
+          CONFORMANCE_TARGET: ${{ matrix.target }}
+        run: |
+          CONFORMANCE_CLAIMS="$GITHUB_WORKSPACE/claims/$CONFORMANCE_TARGET.json" \
+            node --test dist/test/conformance.test.js
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: claims-${{ matrix.target }}
+          path: claims/${{ matrix.target }}.json
+          if-no-files-found: error
+
+  # The claims of every target as one report. Apart from the `publish` job, so
+  # a platform without a runner holds back only these; and all of them or none,
+  # so a version never lacks a target.
+  publish_claims:
+    name: publish claims
+    needs: claims
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          # This job pushes to the reports branch with the checkout's token.
+          persist-credentials: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: claims-*
+          path: claims
+          merge-multiple: true
+      - name: Claims report
+        run: |
+          mkdir -p reports
+          jq -s --arg commit "$GITHUB_SHA" '{ format: 1, commit: $commit, subjects: map(.subjects[]) }' \
+            claims/*.json > reports/typescript.claims.json
+          test "$(jq '.subjects | length' reports/typescript.claims.json)" = 4
+      - uses: Kinflou/langsframew/.github/actions/publish-report@2637d7d2365be4631e1484ae30772f10634b81e9 # v0.7.0
+        with:
+          reports: reports/typescript.claims.json
+          readme: .github/reports-branch.md
+          dry-run: ${{ github.ref != 'refs/heads/main' }}
+
   publish:
     name: publish
     needs: reports
@@ -127,16 +213,14 @@ jobs:
         with:
           name: reports
           path: reports
-      # The conformance claims reports, which CI holds to each commit: the
-      # runtime's (runtime/conformance-report.json) and the generator's
-      # (features.json), named with the commit they measured, as publishing
+      # The generator's conformance claims report (features.json), which CI
+      # holds to each commit, named with the commit it measured, as publishing
       # requires.
-      - name: Claims reports
+      - name: Generator's claims report
         run: |
-          jq --arg commit "$GITHUB_SHA" '.commit = $commit' runtime/conformance-report.json > reports/typescript.claims.json
           jq --arg commit "$GITHUB_SHA" '.commit = $commit' features.json > reports/typescript-codegen.claims.json
       - uses: Kinflou/langsframew/.github/actions/publish-report@2637d7d2365be4631e1484ae30772f10634b81e9 # v0.7.0
         with:
-          reports: reports/typescript.size.json reports/typescript.coverage.json reports/typescript.claims.json reports/typescript-codegen.claims.json
+          reports: reports/typescript.size.json reports/typescript.coverage.json reports/typescript-codegen.claims.json
           readme: .github/reports-branch.md
           dry-run: ${{ github.ref != 'refs/heads/main' }}
