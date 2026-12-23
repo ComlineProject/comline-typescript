@@ -68,11 +68,12 @@ and speak the same request and response bytes.
   [`conformance-report.json`](conformance-report.json) with the cases proving
   it: a langsframew claims report (specification 0.19), each supported claim
   at level `passes`. The docs' language reference is rendered from it.
-- The Observatory has a column per target instead: `reports.yml` runs the same
+- The Observatory has a column per target instead: `claims.yml` runs the same
   test under Node on each (`x86_64-linux`, `aarch64-linux`, `aarch64-macos`,
   `x86_64-windows`) with `CONFORMANCE_CLAIMS=<path>` and
   `CONFORMANCE_TARGET=<target>`, which writes what the cases came to there, a
-  failing one included, and publishes the four as `typescript.claims.json`.
+  failing one included, and publishes it as that target's column of
+  `typescript.claims.json` when it finishes.
 - The vectors and profiles are vendored in `test/conformance/` at the
   specification commit in `SPEC_REV`. CI checks that the copy is unedited.
 - `test/conformance-server.ts` serves the conformance stdio ops protocol (the

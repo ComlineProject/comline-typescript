@@ -25,7 +25,9 @@ from this branch's history:
   `aarch64-macos`, `x86_64-windows`; versions without a target are
   `runtime/conformance-report.json` on `main`), and the generator's against
   its `codegen.json` (`features.json` on `main`), each with the commit it
-  measured, from `.github/workflows/reports.yml` on every push to `main`.
+  measured, from `.github/workflows/claims.yml` and `reports.yml` on every
+  push to `main`. Each target publishes when it finishes: a subject measured
+  at another commit than the report's names it in `commit`.
   Format: langsframew's claims report. Their versions before 2026-12-21 were
   backfilled once from those files' history on `main`, converted from the
   runtime and generator shapes langsframew no longer reads.
