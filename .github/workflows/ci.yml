@@ -26,7 +26,7 @@ jobs:
   # ubuntu-24.04-arm, macOS and windows-2025 (core#9: paths and line endings are
   # where they're expected to differ), and a canary on ubuntu-26.04 that may
   # fail without failing the run: the org's reusable workflow. toolchains.yml
-  # tests beta and nightly.
+  # tests beta, nightly and Apple silicon.
   #
   # `std-extra/` is generated and committed; the xtask check fails if it was
   # edited by hand, or if a generator change moved its output without it
@@ -40,7 +40,7 @@ jobs:
     name: rust
     permissions:
       contents: read
-    uses: ComlineProject/.github/.github/workflows/rust-ci.yml@d32bdfb31c54b085eb9257e0613e566248472f0e # main, no release tag yet
+    uses: ComlineProject/.github/.github/workflows/rust-ci.yml@1b17b628f69d8a613507009f25db731fea19bb4d # main, no release tag yet
     with:
       extra-setup: cargo run -p xtask -- --check
 
@@ -262,11 +262,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - windows-2025
-          # As in the org's reusable workflow, whose README says why.
-          - ${{ github.ref_name == github.event.repository.default_branch && 'macos-15' || 'macos-15-intel' }}
-          - ubuntu-24.04-arm
+        # An Intel Mac, as in the org's reusable workflow: its README says why.
+        os: [windows-2025, macos-15-intel, ubuntu-24.04-arm]
     defaults:
       run:
         shell: bash
