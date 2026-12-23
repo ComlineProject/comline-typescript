@@ -20,8 +20,10 @@ from this branch's history:
 - `typescript.fuzz.json`: the nightly property tests against the Rust
   reference, from `.github/workflows/nightly.yml`.
 - `typescript.claims.json` and `typescript-codegen.claims.json`: the runtime's
-  conformance claims against the specification's wire features
-  (`runtime/conformance-report.json` on `main`) and the generator's against
+  conformance claims against the specification's wire features, a subject per
+  target it ran on under Node (`x86_64-linux`, `aarch64-linux`,
+  `aarch64-macos`, `x86_64-windows`; versions without a target are
+  `runtime/conformance-report.json` on `main`), and the generator's against
   its `codegen.json` (`features.json` on `main`), each with the commit it
   measured, from `.github/workflows/reports.yml` on every push to `main`.
   Format: langsframew's claims report. Their versions before 2026-12-21 were

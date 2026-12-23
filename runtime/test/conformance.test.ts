@@ -11,11 +11,15 @@
  * a supported feature passes all its cases, an unsupported one reports each
  * as not implemented. The result, with the cases proving each claim, is
  * `conformance-report.json`; `CONFORMANCE_BLESS=1 npm test` rewrites it.
+ * `CONFORMANCE_CLAIMS=<path> CONFORMANCE_TARGET=<target>` also has it write
+ * what the cases came to on this machine, as that target's claims report,
+ * failures included: CI runs it on each target, for the Observatory.
  * The vectors' format is described in the specification's README.
  */
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { test } from "node:test";
 
 import { NotImplemented, canon, decode, encode, matches, show, unhex, type Case } from "./ops.js";
@@ -81,6 +85,21 @@ function run(c: Case): Outcome {
   }
 }
 
+/** A claim, with the cases that prove it. */
+type Proven = Claim & { level?: "passes"; proven_by: string[]; failing: string[] };
+
+/**
+ * `claim` as this run found it: with every case that didn't pass (`notPassed`)
+ * as failing, whatever was expected of it.
+ */
+function asMeasured(claim: Proven, notPassed: string[]): Proven {
+  if (claim.state === "unsupported") return claim;
+  const { level: _, ...rest } = claim;
+  return notPassed.length === 0
+    ? { ...rest, state: "supported", level: "passes", failing: [] }
+    : { ...rest, state: "partial", failing: notPassed };
+}
+
 test("TypeScript runtime support is proven by the wire vectors", () => {
   const { features } = readJson<{ features: { id: string }[] }>(new URL("features.json", CORPUS));
   const support = readJson<{ runtime: string; support: Record<string, Claim> }>(SUPPORT);
@@ -91,7 +110,8 @@ test("TypeScript runtime support is proven by the wire vectors", () => {
     if (!features.some((f) => f.id === id)) problems.push(`support claims unknown feature \`${id}\``);
   }
 
-  const proven: Record<string, Claim & { level?: "passes"; proven_by: string[]; failing: string[] }> = {};
+  const proven: Record<string, Proven> = {};
+  const measured: Record<string, Proven> = {};
   for (const { id } of [...features].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const claim = support.support[id];
     if (!claim) {
@@ -106,8 +126,10 @@ test("TypeScript runtime support is proven by the wire vectors", () => {
     if (cases.length === 0) problems.push(`\`${id}\` has no cases`);
 
     const provenBy: string[] = [];
+    const notPassed: string[] = [];
     for (const c of cases) {
       const outcome = run(c);
+      if (!("pass" in outcome)) notPassed.push(c.id);
       const known = claim.failing?.includes(c.id) ?? false;
       if (claim.state === "partial") {
         if ("pass" in outcome && known) {
@@ -141,7 +163,19 @@ test("TypeScript runtime support is proven by the wire vectors", () => {
     // Every case of a supported feature passed, or there's a problem above:
     // the ladder's first level.
     const level = claim.state === "supported" ? { level: "passes" as const } : {};
-    proven[id] = { ...claim, ...level, proven_by: provenBy, failing: claim.failing ?? [] };
+    const found: Proven = { ...claim, ...level, proven_by: provenBy, failing: claim.failing ?? [] };
+    proven[id] = found;
+    measured[id] = asMeasured(found, notPassed);
+  }
+
+  // Before the assertion below, so a target where a case fails is reported as such.
+  const claims = process.env.CONFORMANCE_CLAIMS;
+  if (claims) {
+    const target = process.env.CONFORMANCE_TARGET;
+    assert.ok(target, "CONFORMANCE_TARGET names the target");
+    const subject = { name: support.runtime, axes: { target }, claims: measured };
+    mkdirSync(dirname(claims), { recursive: true });
+    writeFileSync(claims, `${JSON.stringify({ format: 1, subjects: [subject] }, null, 2)}\n`);
   }
 
   assert.deepEqual(problems, []);
