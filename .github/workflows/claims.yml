@@ -1,0 +1,49 @@
+name: Claims
+
+# The runtime's conformance claims for the Observatory, a column per target.
+# Each target publishes its own when it finishes (claims-target.yml), to
+# `typescript.claims.json` on the `reports` branch, so one without a runner
+# holds back only itself; its column stays at the commit it last measured. A
+# target taken out of the list keeps its column until someone publishes the
+# whole report without `merge`.
+#
+# It publishes from `main` only: a manual run from another branch is a dry run,
+# and a pull request, which runs it only when these workflows change, stops at
+# the measuring.
+#
+# Report-only: ci.yml runs the same test on these platforms, and is what fails.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - '.github/workflows/claims.yml'
+      - '.github/workflows/claims-target.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  claims:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-linux, os: ubuntu-24.04 }
+          - { target: aarch64-linux, os: ubuntu-24.04-arm }
+          - { target: aarch64-macos, os: macos-15 }
+          - { target: x86_64-windows, os: windows-2025 }
+    # A newer commit replaces a target's run, so one waiting for a runner
+    # doesn't hold back the next.
+    concurrency:
+      group: ${{ github.workflow }}-${{ matrix.target }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: write
+    uses: ./.github/workflows/claims-target.yml
+    with:
+      target: ${{ matrix.target }}
+      os: ${{ matrix.os }}
