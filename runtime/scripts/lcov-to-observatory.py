@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Convert an lcov file (node --test-reporter=lcov) to an Observatory
-`coverage` report (observatory DATA.md). Units are the top-level directories
-under src/ (files directly in src/ are the unit `src`). Standard library only.
+`coverage` report (langsframew's docs/reference/DATA.md). Units are the
+top-level directories under src/ (files directly in src/ are the unit `src`).
+Standard library only.
 
   lcov-to-observatory.py <lcov> <out.json> <commit> <tool> [run-url]
 """
