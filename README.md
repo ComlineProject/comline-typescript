@@ -7,10 +7,11 @@ from this branch's history:
 
 - `typescript.bench.json`: instruction counts of the shared benchmarks
   (ComlineProject/specification's `benches/`), from
-  `.github/workflows/bench.yml` on every push to `main`, in two tiers per
-  benchmark: `instructions` (`node --no-opt`) and `instructions-opt` (the
-  optimizing tier on, after a warm-up), which is the one the Observatory's
-  ratio to Rust uses. How they run: `runtime/bench/README.md` on `main`.
+  `.github/workflows/bench.yml` on every push to `main` that touches what they
+  count, in two tiers per benchmark: `instructions` (`node --no-opt`) and
+  `instructions-opt` (the optimizing tier on, after a warm-up). The
+  Observatory's comparison with Rust shows both. How they run:
+  `runtime/bench/README.md` on `main`.
 - `typescript.size.json`: bytes and gzip bytes of the runtime package as
   shipped (the `npm pack` tarball) and of its built entry file, from
   `.github/workflows/reports.yml` on every push to `main`.
