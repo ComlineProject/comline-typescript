@@ -134,6 +134,9 @@ runs; `--min-repeat` and `--settle` the early stop.
 - The spread across the 5 runs is small but not zero: up to about 0.6% in the
   spike, and 1.3% on one workload in the last check. The median is the number
   to quote; differences below a couple of percent are noise.
+- `count.py` sets `GLIBC_TUNABLES` so glibc copies and fills memory with its
+  vector loop at every size. Without it, large ones on x86_64 are one repeated
+  instruction, which callgrind counts once per byte.
 - Counts are instructions, not time: they ignore cache behaviour, wasm-to-JS
   call overhead in wall time, and the cost of the first call.
 - It is for PR evidence, not a CI gate.
