@@ -58,8 +58,8 @@ runtime's, and shows in its number. Left out: `msgpack@1` (not shipped) and
 iterations for each tier (fewer for the heaviest; a long warm-up with the
 optimizing tier on, so TurboFan has compiled the work before the region).
 `count.py --shared --json FILE` counts them all in both tiers and writes the
-report CI publishes (`.github/workflows/bench.yml`), in the Observatory's
-bench format 2:
+report CI publishes (`.github/workflows/bench.yml`), in langsframew's
+[bench format 2](https://github.com/Kinflou/langsframew/blob/main/docs/reference/DATA.md#bench):
 
 ```json
 {"format": 2, "runtime": "typescript", "commit": "<sha>", "toolchain": "node v22.x.y",
@@ -70,8 +70,9 @@ bench format 2:
 
 `instructions` is with `--no-opt` (interpreter and baseline tiers, very
 repeatable); `instructions-opt` with the optimizing tier on, after the
-warm-up: the one to set beside Rust's counts (the Observatory's ratio to Rust
-uses it). `value` is the median instructions per iteration of 5 runs (the
+warm-up: the one to set beside Rust's counts (the Observatory's
+[comparison](https://comlineproject.github.io/observatory/ratio/runtimes/) shows
+both). `value` is the median instructions per iteration of 5 runs (the
 loop's own few included), `spread` their (max - min) / median. Each
 (benchmark, tier) first runs `--min-repeat` times (default 3); if those
 spread by no more than `--settle` (default 0.001, 0.1%) it stops there and
