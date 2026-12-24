@@ -36,9 +36,17 @@ DEFAULTS = ["ts-request-16", "wasm-request-16", "ts-request-4096", "wasm-request
             "ts-name-hash", "wasm-name-hash", "ts-handshake", "wasm-handshake", "noop"]
 TOTAL = re.compile(rb"^summary:\s+(\d+)", re.M)
 
+# On x86_64, glibc copies 8 KiB or more, and fills 2 KiB or more, with one
+# repeated instruction (`rep movsb`, `rep stosb`), which callgrind counts once
+# per byte. With both thresholds out of reach it uses its vector loop at every
+# size, so a large copy counts the work it does. The Rust runtime's benches set
+# the same.
+COUNT_COPIES_AS_LOOPS = ("glibc.cpu.x86_rep_movsb_threshold=0x7fffffffffffffff:"
+                         "glibc.cpu.x86_rep_stosb_threshold=0x7fffffffffffffff")
+
 
 def run_once(node, workload, k, w, region, opt):
-    env = dict(os.environ, COMLINE_REGION=region)
+    env = dict(os.environ, COMLINE_REGION=region, GLIBC_TUNABLES=COUNT_COPIES_AS_LOOPS)
     with tempfile.TemporaryDirectory(prefix="count-") as tmp:
         out = os.path.join(tmp, "cg.out")
         cmd = [
