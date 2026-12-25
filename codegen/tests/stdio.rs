@@ -75,6 +75,7 @@ fn the_binary_describes_the_typescript_generator() {
     ids.sort();
     assert_eq!(ids, ["ts", "typescript"]);
     assert!(d.languages.iter().all(|l| l.versions.floor == VERSIONS.floor));
+    assert!(d.languages.iter().all(|l| l.version == env!("CARGO_PKG_VERSION")));
 }
 
 #[test]
