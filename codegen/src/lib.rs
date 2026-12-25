@@ -130,6 +130,7 @@ fn parts(req: &comline_codegen::GenerateRequest) -> std::collections::BTreeMap<S
 pub const GENERATOR: Generator = Generator {
     language: "typescript",
     ext: "ts",
+    version: env!("CARGO_PKG_VERSION"),
     generate: generate_typescript,
     support: SUPPORT,
     versions: VERSIONS,
