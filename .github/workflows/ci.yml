@@ -34,18 +34,18 @@ jobs:
   # the check is its `extra-setup` hook, which runs in every job before the
   # build: that keeps it on every platform, as before, and `cargo run` builds
   # the workspace's dependencies for the build and tests that follow.
-  #
-  # No `--locked`: the repository doesn't commit a Cargo.lock.
   rust:
     name: rust
     permissions:
       contents: read
     uses: ComlineProject/.github/.github/workflows/rust-ci.yml@1b17b628f69d8a613507009f25db731fea19bb4d # main, no release tag yet
     with:
-      extra-setup: cargo run -p xtask -- --check
+      build-args: --locked
+      test-args: --locked
+      extra-setup: cargo run --locked -p xtask -- --check
 
   wasip1:
-    # The generator as a WASI module, which the CLI runs under wasmtime.
+    # The generator as a WASI module, which the CLI runs.
     # `comline-codegen` takes comline-core with `default-features = false`
     # (the IR only), so the parser and its tree-sitter dependency stay out of
     # this build (core#144). In the wasm CI image (stable 1.99.1, which
@@ -59,7 +59,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo build --verbose -p comline-codegen-typescript --bin comline-gen-typescript --target wasm32-wasip1
+      - run: cargo build --locked --verbose -p comline-codegen-typescript --bin comline-gen-typescript --target wasm32-wasip1
 
   runtime:
     name: runtime - Node
