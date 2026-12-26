@@ -1,5 +1,5 @@
 {
-  "commit": "1854f5cc2259b2ac0bd3c5fe7ba817e03f997876",
+  "commit": "09a466dc8b97ce38b5e260ee7fb59765783ea5da",
   "format": 1,
   "subjects": [
     {
@@ -938,6 +938,7 @@
           "tracking": "comline-typescript#80"
         }
       },
+      "commit": "1854f5cc2259b2ac0bd3c5fe7ba817e03f997876",
       "name": "typescript"
     },
     {
@@ -1407,6 +1408,7 @@
           "tracking": "comline-typescript#80"
         }
       },
+      "commit": "1854f5cc2259b2ac0bd3c5fe7ba817e03f997876",
       "name": "typescript"
     },
     {
@@ -1876,6 +1878,7 @@
           "tracking": "comline-typescript#80"
         }
       },
+      "commit": "1854f5cc2259b2ac0bd3c5fe7ba817e03f997876",
       "name": "typescript"
     }
   ]
