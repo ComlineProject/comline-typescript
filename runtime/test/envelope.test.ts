@@ -144,12 +144,56 @@ test("jsonrpc result is checked as JSON and handed on as written", () => {
   ]) {
     assert.equal(ok(result), undefined, result);
   }
-  // `null` beside an error is no result, and anything else is one too many.
-  assert.ok(f.decodeResponse(enc.encode('{"jsonrpc":"2.0","result":null,"error":{"code":1,"message":"x"},"id":1}')));
-  assert.equal(
-    f.decodeResponse(enc.encode('{"jsonrpc":"2.0","result":[],"error":{"code":1,"message":"x"},"id":1}')),
-    undefined,
-  );
+});
+
+test("a jsonrpc response has a result or an error object, never both", () => {
+  const f = new JsonRpcEnvelope();
+  const conn = new JsonRpcConnectionEnvelope();
+  // Beside the other member `null` counts as one too, and an error is an
+  // object: a payload can't write an outcome of its own into the frame
+  // (runtime#206).
+  for (const outcome of [
+    '"result":[],"error":{"code":1,"message":"x"}',
+    '"result":null,"error":{"code":1,"message":"x"}',
+    '"result":1,"error":null',
+    '"result":null,"error":null',
+    '"result":null,"error":[0,""]',
+    '"error":null',
+    '"error":[1,"x"]',
+    '"error":"x"',
+  ]) {
+    const frame = enc.encode(`{"jsonrpc":"2.0",${outcome},"id":1}`);
+    assert.equal(f.decodeResponse(frame), undefined, outcome);
+    assert.equal(conn.decode(frame), undefined, outcome);
+  }
+});
+
+test("a jsonrpc message is an object", () => {
+  const f = new JsonRpcEnvelope();
+  const conn = new JsonRpcConnectionEnvelope();
+  for (const message of ['["2.0",1,null,1]', '["2.0","greet",[],1]', '["2.0",null,[-32700,"x"],null]', '"2.0"', "null"]) {
+    const frame = enc.encode(message);
+    assert.equal(f.decodeRequest(frame), undefined, message);
+    assert.equal(f.decodeResponse(frame), undefined, message);
+    assert.equal(conn.decode(frame), undefined, message);
+    assert.equal(f.isPeerRefusal(frame), false, message);
+  }
+});
+
+test("on a connection, a method beside a result or an error is no request", () => {
+  const conn = new JsonRpcConnectionEnvelope();
+  for (const members of [
+    '"result":1,"method":"m"',
+    '"result":null,"method":"m"',
+    '"method":"m","error":{"code":1,"message":"x"}',
+    '"method":"m","error":null',
+  ]) {
+    for (const id of [',"id":1', ""]) {
+      const message = `{"jsonrpc":"2.0",${members}${id}}`;
+      assert.equal(conn.decode(enc.encode(message)), undefined, message);
+    }
+  }
+  assert.equal(conn.decode(enc.encode('{"jsonrpc":"2.0","method":"m","id":1}'))?.kind, "request");
 });
 
 test("comline.call@1 request: header layout matches the Rust envelope", () => {
@@ -231,7 +275,6 @@ test("JSON-RPC reads an error with a null id as the peer refusing, and nothing e
     `{"jsonrpc":"2.0","error":{"code":-32700,"message":"Parse error"},"id":null}`,
     `{"id":null,"error":{"code":-32600,"message":"x","data":[1]},"jsonrpc":"2.0"}`,
     `{"jsonrpc":"2.0","error":{"code":-32700,"message":"x"},"x":1,"id":null}`,
-    `{"jsonrpc":"2.0","result":null,"error":{"code":-32700,"message":"x"},"id":null}`,
   ]) {
     const bytes = enc.encode(frame);
     assert.equal(f.decodeResponse(bytes), undefined, frame);
@@ -246,6 +289,8 @@ test("JSON-RPC reads an error with a null id as the peer refusing, and nothing e
     `{"jsonrpc":"2.0","error":null,"id":null}`,
     `{"jsonrpc":"2.0","id":null}`,
     `{"jsonrpc":"2.0","result":1,"error":{"code":1,"message":"x"},"id":null}`,
+    `{"jsonrpc":"2.0","result":null,"error":{"code":-32700,"message":"x"},"id":null}`,
+    `{"jsonrpc":"2.0","error":[-32700,"x"],"id":null}`,
     `{"jsonrpc":"2.0","error":{"code":-32700},"id":null}`,
     `{"jsonrpc":"1.0","error":{"code":-32700,"message":"x"},"id":null}`,
     `{"error":{"code":-32700,"message":"x"},"id":null}`,
