@@ -85,7 +85,7 @@
         {
             "id": "stream",
             "title": "stream framing",
-            "description": "frames on a byte stream (TCP, a pipe): each behind a u32 little-endian length prefix, refused over the limit, by default 16 MiB (16777216 bytes) in every runtime",
+            "description": "frames on a byte stream (TCP, a pipe): each behind a u32 little-endian length prefix, refused over the limit, by default 16 MiB (16777216 bytes) in every runtime, or 32767 bytes where a size is 16 bits",
             "ladder": "wire",
             "requires": "passes"
         },
@@ -140,6 +140,24 @@
             "description": "how many bytes each kind of value takes in json@1, each rule proven by values written to exactly its minimum and maximum, or by a declared upper bound",
             "ladder": "wire",
             "requires": "passes"
+        }
+    ],
+    "role": [
+        {
+            "id": "protocol-core",
+            "title": "protocol core",
+            "description": "the shared runtime core that a language's runtime binds to: handshakes, envelopes, outcomes and stream framing. The codecs, and the sizes of what they write, are its host's",
+            "features": [
+                "name-hash",
+                "handshake-1",
+                "handshake-2",
+                "outcome",
+                "envelope-call1",
+                "envelope-call2",
+                "envelope-call3",
+                "envelope-jsonrpc",
+                "stream"
+            ]
         }
     ]
 }

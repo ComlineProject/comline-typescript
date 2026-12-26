@@ -168,6 +168,38 @@ test("a malformed frame closes a connection on the core, failing its calls", asy
   }
 });
 
+test("jsonrpc@1: a message with two meanings ends the connection, on the core and on the TypeScript", async () => {
+  // A subclass is a custom envelope, which runs on the TypeScript.
+  class Mine extends JsonRpcConnectionEnvelope {}
+  for (const [envelope, onCore] of [
+    [() => new JsonRpcConnectionEnvelope(), true],
+    [() => new Mine(), false],
+  ] as const) {
+    // A reply whose payload isn't one JSON value could write each of these
+    // (runtime#206): an outcome beside its own, or a request to this end.
+    for (const members of [
+      '"result":null,"error":{"code":0,"message":""}',
+      '"result":null,"error":[0,""]',
+      '"result":["x"],"error":null',
+      '"result":["x"],"method":"echo"',
+      '"error":{"code":0,"message":""},"method":"echo"',
+    ]) {
+      const [mine, theirs] = duplex();
+      const conn = Connection.unverified(mine, new JsonCodec(), envelope());
+      assert.equal(wireOf(conn) !== undefined, onCore);
+      const echo = new Echo();
+      conn.provide(ECHO, echo);
+      const waiting = conn.call(ECHO, ECHO_CALL, ["x"]);
+      const { id } = JSON.parse(dec.decode(await theirs.recv())) as { id: number };
+      await theirs.send(enc.encode(`{"jsonrpc":"2.0",${members},"id":${id}}`));
+      // Whether the frame is taken as an answer or refused, don't wait on it for good.
+      theirs.close();
+      await assert.rejects(waiting, (e: unknown) => e instanceof RuntimeError && e.is("transport"), members);
+      assert.equal(echo.served, 0, members);
+    }
+  }
+});
+
 test("jsonrpc@1 on the core: absent params or error data, and a null result, read as null", async () => {
   const [mine, theirs] = duplex();
   const conn = Connection.unverified(mine, new JsonCodec(), new JsonRpcConnectionEnvelope());
