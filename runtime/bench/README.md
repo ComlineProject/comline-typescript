@@ -80,8 +80,8 @@ reports the median and spread of those runs, otherwise it runs up to
 `--repeat` (default 5) in all.
 
 CI splits the count in 4 shards (`count.py --shared --shard I/N`: disjoint,
-deterministic, balanced by a cost guess that weighs `large-array` and
-`/65536` ids heavily), each writing a partial report; `bench/merge.py`
+deterministic, balanced by a cost guess that weighs `byte-array`,
+`large-array` and `/65536` ids heavily), each writing a partial report; `bench/merge.py`
 joins them into the one `typescript.bench.json`, failing on a missing or
 duplicated id or on parts that differ in commit or toolchain. No `runner`:
 instruction counts don't depend on the machine.

@@ -176,8 +176,12 @@ function connectionStep(rt, shapeOf, sink) {
  * and a hundred times that under callgrind; with the optimizing tier on, a
  * warm-up long enough for TurboFan to have compiled the work (checked: a
  * longer one, 20000 or 100, gives the same counts within 1%).
+ *
+ * `byte-array` takes up to 100 ms an iteration, a byte at a time, so it gets
+ * the fewest; its loop of 65536 is compiled within the first few.
  */
 export function iterations(id) {
+  if (id.includes("/byte-array/")) return [5, 10, 5, 20];
   if (id.includes("/large-array/")) return [20, 40, 20, 40];
   if (id.endsWith("/65536")) return [200, 200, 200, 1000];
   return [1000, 1000, 1000, 5000];

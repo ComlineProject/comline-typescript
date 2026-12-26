@@ -71,14 +71,17 @@ def real_node(node):
 
 def shard_of(ids, plan, spec):
     """Shard I of N: a deterministic balanced split. Longest-processing-time
-    first over a cost guess (iterations, times 16 for the large payloads, which
-    cost far more per iteration), so the heavy ids spread across the shards."""
+    first over a cost guess (iterations, times 16 for the large payloads and 128
+    for `byte-array`, which cost far more per iteration), so the heavy ids
+    spread across the shards."""
     i, n = map(int, spec.split("/"))
     if not 0 <= i < n:
         sys.exit(f"--shard {spec}: need 0 <= I < N")
 
     def cost(w):
         c = sum(k + wu for k, wu in plan[w].values())
+        if "/byte-array/" in w:
+            return c * 128
         return c * 16 if "/large-array/" in w or w.endswith("/65536") else c
 
     load = [0] * n
