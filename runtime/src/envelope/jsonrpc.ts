@@ -95,11 +95,6 @@ function members(frame: Uint8Array): Message | undefined {
   }
 }
 
-/** Whether `member` is `null` (a value read whole, or one left raw). */
-function isNull(member: Member): boolean {
-  return member.kind === "null" || (member.kind === "raw" && member.first === "n");
-}
-
 /** A member's JSON exactly as written, or `null` when it's absent. */
 function raw(text: string, member: Member | undefined): Uint8Array {
   return member ? enc.encode(text.slice(member.start, member.end)) : NULL;
@@ -143,8 +138,7 @@ function u64(member: Member | undefined): bigint | undefined {
 function isPeerRefusal(frame: Uint8Array): boolean {
   const r = members(frame);
   if (r?.members.get("id")?.kind !== "null") return false;
-  const result = r.members.get("result");
-  if (result && !isNull(result)) return false;
+  if (r.members.has("result")) return false;
   const error = r.members.get("error");
   if (error?.kind !== "object" || repeats(error.repeated, ERROR_MEMBERS)) return false;
   if (error.members.get("message")?.kind !== "string") return false;
@@ -172,17 +166,21 @@ function request(r: Message | undefined): DecodedRequest | undefined {
   };
 }
 
-/** A response, from its message's members. */
+/**
+ * A response, from its message's members: a `result` or an `error`, never both.
+ * A `null` one counts, or a payload that isn't one JSON value could write an
+ * outcome of its own beside the real one (runtime#206).
+ */
 function response(r: Message | undefined): DecodedResponse | undefined {
   const requestId = u64(r?.members.get("id"));
   if (!r || requestId === undefined) return undefined;
   const error = r.members.get("error");
-  if (error && error.kind !== "null") {
+  const result = r.members.get("result");
+  if (error) {
+    if (result) return undefined;
     if (error.kind !== "object" || repeats(error.repeated, ERROR_MEMBERS)) return undefined;
-    // An error object has a message; a response, never both outcomes.
+    // An error object has a message.
     if (error.members.get("message")?.kind !== "string") return undefined;
-    const result = r.members.get("result");
-    if (result && !isNull(result)) return undefined;
     const code = integer(error.members.get("code"));
     if (code === undefined || code < I64_MIN || code > I64_MAX) return undefined;
     // An ordinal is a u16; any other code (-32603 and the rest of
@@ -195,7 +193,6 @@ function response(r: Message | undefined): DecodedResponse | undefined {
   }
   // A response has its outcome: `null` is one, and nothing, as in a request's
   // frame, isn't.
-  const result = r.members.get("result");
   if (!result) return undefined;
   return { requestId, outcome: { ok: raw(r.text, result) } };
 }
@@ -261,7 +258,8 @@ export class JsonRpcEnvelope implements Envelope {
  * JSON-RPC on a {@link Connection}, for calls in both directions. Matches
  * `comline_runtime::envelope::JsonRpcEnvelope` as a `ConnectionEnvelope`: frames
  * are {@link JsonRpcEnvelope}'s, a message with a `method` is a request and any
- * other a reply. A request names no protocol, only its method - bare (`send`)
+ * other a reply; one with a `method` beside a `result` or an `error` is neither,
+ * and is refused. A request names no protocol, only its method - bare (`send`)
  * or qualified (`chat.Chat/send`), as the schema's `method_names` chose - which
  * the receiver looks up among the protocols it provides. A one-way call is a
  * notification: it has no `id`, and gets no reply.
@@ -293,6 +291,7 @@ export class JsonRpcConnectionEnvelope implements ConnectionEnvelope {
     const r = members(frame);
     if (!r) return undefined;
     if (r.members.has("method")) {
+      if (r.members.has("result") || r.members.has("error")) return undefined;
       const decoded = request(r);
       if (!decoded) return undefined;
       const id = r.members.get("id");
