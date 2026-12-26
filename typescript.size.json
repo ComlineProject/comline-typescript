@@ -5,12 +5,12 @@
       "gzip_bytes": 808
     },
     "runtime/npm-tarball": {
-      "bytes": 383887,
-      "gzip_bytes": 383489
+      "bytes": 383133,
+      "gzip_bytes": 382642
     }
   },
-  "commit": "3c94867de8dc8200562f58cf3a43da1ca6ff419a",
+  "commit": "1854f5cc2259b2ac0bd3c5fe7ba817e03f997876",
   "format": 1,
-  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/51947357027",
+  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/51953605007",
   "toolchain": "node v22.23.5"
 }
