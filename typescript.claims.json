@@ -1,5 +1,5 @@
 {
-  "commit": "ab95c20e0a05ed02fcb27456eb5c70c10fbe7ea0",
+  "commit": "9290221f56275856cb2c0279ed0762bafdb20a53",
   "format": 1,
   "subjects": [
     {
@@ -469,6 +469,7 @@
           "tracking": "comline-typescript#80"
         }
       },
+      "commit": "ab95c20e0a05ed02fcb27456eb5c70c10fbe7ea0",
       "name": "typescript"
     },
     {
@@ -938,6 +939,7 @@
           "tracking": "comline-typescript#80"
         }
       },
+      "commit": "ab95c20e0a05ed02fcb27456eb5c70c10fbe7ea0",
       "name": "typescript"
     },
     {
@@ -947,7 +949,11 @@
       "claims": {
         "envelope-call1": {
           "failing": [],
-          "level": "passes",
+          "fuzzed_by": [
+            "proptest/request frames agree with the reference, in every envelope",
+            "proptest/response frames agree with the reference, in every envelope"
+          ],
+          "level": "fuzzed",
           "proven_by": [
             "envelope-call1/request",
             "envelope-call1/request-large-id",
@@ -966,7 +972,15 @@
         },
         "envelope-call2": {
           "failing": [],
-          "level": "passes",
+          "fuzzed_by": [
+            "proptest/request frames agree with the reference, in every envelope",
+            "proptest/response frames agree with the reference, in every envelope",
+            "proptest/comline.call@2, ordered, on TypeScript: every step agrees with the reference",
+            "proptest/comline.call@2, unordered, on TypeScript: every step agrees with the reference",
+            "proptest/comline.call@2, ordered, on the core: every step agrees with the reference",
+            "proptest/comline.call@2, unordered, on the core: every step agrees with the reference"
+          ],
+          "level": "fuzzed",
           "proven_by": [
             "envelope-call2/request",
             "envelope-call2/request-two-byte-protocol",
@@ -1015,7 +1029,15 @@
         },
         "envelope-jsonrpc": {
           "failing": [],
-          "level": "passes",
+          "fuzzed_by": [
+            "proptest/request frames agree with the reference, in every envelope",
+            "proptest/response frames agree with the reference, in every envelope",
+            "proptest/jsonrpc@1, ordered, on TypeScript: every step agrees with the reference",
+            "proptest/jsonrpc@1, unordered, on TypeScript: every step agrees with the reference",
+            "proptest/jsonrpc@1, ordered, on the core: every step agrees with the reference",
+            "proptest/jsonrpc@1, unordered, on the core: every step agrees with the reference"
+          ],
+          "level": "fuzzed",
           "proven_by": [
             "envelope-jsonrpc/request",
             "envelope-jsonrpc/request-large-id",
@@ -1204,7 +1226,11 @@
         },
         "format-packed": {
           "failing": [],
-          "level": "passes",
+          "fuzzed_by": [
+            "proptest/comline.packed@1 and json@1 encodings equal the reference's",
+            "proptest/comline.packed@1 and json@1 decoding agree with the reference"
+          ],
+          "level": "fuzzed",
           "proven_by": [
             "format-packed/bool-true",
             "format-packed/bool-false",
@@ -1321,7 +1347,10 @@
         },
         "handshake-1": {
           "failing": [],
-          "level": "passes",
+          "fuzzed_by": [
+            "proptest/handshake frames agree with the reference"
+          ],
+          "level": "fuzzed",
           "proven_by": [
             "handshake-1/json-call1",
             "handshake-1/msgpack-call1",
@@ -1349,7 +1378,10 @@
         },
         "name-hash": {
           "failing": [],
-          "level": "passes",
+          "fuzzed_by": [
+            "proptest/name hashes equal the reference's"
+          ],
+          "level": "fuzzed",
           "proven_by": [
             "name-hash/empty",
             "name-hash/json@1",
@@ -1365,7 +1397,10 @@
         },
         "outcome": {
           "failing": [],
-          "level": "passes",
+          "fuzzed_by": [
+            "proptest/outcomes agree with the reference"
+          ],
+          "level": "fuzzed",
           "proven_by": [
             "outcome/ok",
             "outcome/ok-empty",
@@ -1876,6 +1911,7 @@
           "tracking": "comline-typescript#80"
         }
       },
+      "commit": "ab95c20e0a05ed02fcb27456eb5c70c10fbe7ea0",
       "name": "typescript"
     }
   ]
