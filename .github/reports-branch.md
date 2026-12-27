@@ -18,6 +18,13 @@ from this branch's history:
 - `typescript.coverage.json`: line, function and branch coverage of the
   runtime's own tests (Node's built-in coverage), per top-level directory of
   `runtime/src/`, from the same workflow.
+- `typescript-codegen.size.json`: bytes and gzip bytes of the generator as a
+  release ships it (`comline-gen-typescript.wasm`, without its symbols), from
+  the same workflow, as the next two.
+- `typescript-codegen.coverage.json`: line and function coverage of the
+  generator's own tests.
+- `typescript-codegen.compile.json`: how long a clean native release build of
+  the generator takes, its dependencies included.
 - `typescript.fuzz.json`: the nightly property tests against the Rust
   reference, from `.github/workflows/nightly.yml`.
 - `typescript.claims.json` and `typescript-codegen.claims.json`: the runtime's
