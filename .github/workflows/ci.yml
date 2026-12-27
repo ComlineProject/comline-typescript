@@ -107,6 +107,9 @@ jobs:
       # The generated fixtures, against the built runtime as a consumer sees
       # it, under the strictest flags and erasable syntax only.
       - run: npm run typecheck:generated
+      # Every golden of the generator's conformance corpus: it claims that they
+      # all compile (features.json).
+      - run: npm run typecheck:goldens
       # What `/** @internal */` marks in that output is plumbing a consumer's
       # `stripInternal` may drop from its declarations: their declarations,
       # stripped, must still type-check on their own.
@@ -246,6 +249,9 @@ jobs:
       - run: npm ci && npm run build
         working-directory: runtime
       - run: npx -y -p typescript@5.0.4 tsc -p tsconfig.generated.json
+        working-directory: runtime
+      # Every golden: the generator claims they all compile (features.json).
+      - run: npx -y -p typescript@5.0.4 tsc -p tsconfig.goldens.json
         working-directory: runtime
       - run: npm ci && mkdir -p node_modules/@comline && ln -s ../../../runtime node_modules/@comline/runtime
         working-directory: std-extra

@@ -20,11 +20,13 @@ from this branch's history:
   `runtime/src/`, from the same workflow.
 - `typescript-codegen.size.json`: bytes and gzip bytes of the generator as a
   release ships it (`comline-gen-typescript.wasm`, without its symbols), from
-  the same workflow, as the next two.
+  the same workflow, as the next three.
 - `typescript-codegen.coverage.json`: line and function coverage of the
   generator's own tests.
 - `typescript-codegen.compile.json`: how long a clean native release build of
   the generator takes, its dependencies included.
+- `typescript-codegen.bench.json`: the instructions the generator, built
+  natively, takes to generate each fixture of the conformance corpus.
 - `typescript.fuzz.json`: the nightly property tests against the Rust
   reference, from `.github/workflows/nightly.yml`.
 - `typescript.claims.json` and `typescript-codegen.claims.json`: the runtime's

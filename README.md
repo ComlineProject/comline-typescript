@@ -59,6 +59,7 @@ What this generator implements, feature by feature. Each claim is checked by
 [`ComlineProject/generation`](https://github.com/ComlineProject/generation)
 over this generator, against the goldens in `codegen/tests/golden/`:
 a supported feature has a fixture that generates and matches its golden output,
+which also type-checks, on TypeScript 5.0.4 and on the version in the lockfile;
 an ignored one generates exactly what it would without the feature, and an
 unsupported one is refused with an error naming every use. The full matrix,
 with the fixtures that prove each claim, is in [`FEATURES.md`](FEATURES.md)

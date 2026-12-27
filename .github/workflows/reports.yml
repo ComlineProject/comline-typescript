@@ -7,8 +7,8 @@ name: Reports
 #   the property tests included (they compare against the Rust reference, built
 #   as in ci.yml, at the default PR run count). Its conformance claims are
 #   claims.yml's;
-# - the generator's size, test coverage and compile time, and its conformance
-#   claims.
+# - the generator's size, test coverage, compile time and speed, and its
+#   conformance claims.
 #
 # On every push to `main` (and a manual run) the `publish` job commits them to
 # the `reports` branch; a manual run from another branch does a dry run. A pull
@@ -196,9 +196,34 @@ jobs:
           path: reports/typescript-codegen.compile.json
           if-no-files-found: error
 
+  # Instructions to generate each conformance fixture, under Callgrind
+  # (codegen/benches/generate.rs), in the bench CI image, which has valgrind;
+  # the seccomp option lets it turn address randomization off.
+  generator-bench:
+    name: generator bench
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/comlineproject/ci-bench@sha256:263bb3be014376bae491f8d5c7e2f2975d0d317bc66c66836f4175092d054ea6
+      options: --security-opt seccomp=unconfined
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Kinflou/langsframew/.github/actions/report-rust-bench@684f609dfd43d8fe8f2ca65153b20304fa4e498d # v0.19.0
+        with:
+          output: reports/typescript-codegen.bench.json
+          targets: comline-codegen-typescript generate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-generator-bench
+          path: reports/typescript-codegen.bench.json
+          if-no-files-found: error
+
   publish:
     name: publish
-    needs: [reports, generator-size, generator-coverage, generator-compile]
+    needs: [reports, generator-size, generator-coverage, generator-compile, generator-bench]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -234,5 +259,6 @@ jobs:
             reports/typescript.size.json reports/typescript.coverage.json
             reports/typescript-codegen.claims.json reports/typescript-codegen.size.json
             reports/typescript-codegen.coverage.json reports/typescript-codegen.compile.json
+            reports/typescript-codegen.bench.json
           readme: .github/reports-branch.md
           dry-run: ${{ github.ref != 'refs/heads/main' }}
