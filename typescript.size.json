@@ -9,8 +9,8 @@
       "gzip_bytes": 382642
     }
   },
-  "commit": "7fb2612e438db69dc19964e0a772763495fd9d93",
+  "commit": "ab95c20e0a05ed02fcb27456eb5c70c10fbe7ea0",
   "format": 1,
-  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/51985927098",
+  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/52168920981",
   "toolchain": "node v22.23.5"
 }
