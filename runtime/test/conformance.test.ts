@@ -14,6 +14,10 @@
  * `CONFORMANCE_CLAIMS=<path> CONFORMANCE_TARGET=<target>` also has it write
  * what the cases came to on this machine, as that target's claims report,
  * failures included: CI runs it on each target, for the Observatory.
+ *
+ * A supported claim is at the level `passes`, or at `fuzzed` when it names the
+ * property tests that exercise it (`fuzzed_by`, `proptest/<the test's name>`
+ * in `typescript.fuzz.json`). That they ran clean is the Observatory's to check.
  * The vectors' format is described in the specification's README.
  */
 
@@ -35,6 +39,7 @@ interface Claim {
   state: "supported" | "partial" | "unsupported";
   note?: string;
   tracking?: string;
+  fuzzed_by?: string[];
   failing?: string[];
 }
 
@@ -86,18 +91,28 @@ function run(c: Case): Outcome {
 }
 
 /** A claim, with the cases that prove it. */
-type Proven = Claim & { level?: "passes"; proven_by: string[]; failing: string[] };
+type Proven = Claim & { level?: "passes" | "fuzzed"; proven_by: string[]; failing: string[] };
 
 /**
- * `claim` as this run found it: with every case that didn't pass (`notPassed`)
- * as failing, whatever was expected of it.
+ * The target the property tests run on (`.github/workflows/nightly.yml`), as
+ * the claims report names it. A clean run there says nothing of the others.
  */
-function asMeasured(claim: Proven, notPassed: string[]): Proven {
-  if (claim.state === "unsupported") return claim;
-  const { level: _, ...rest } = claim;
+const FUZZED_TARGET = "x86_64-linux";
+
+/** How far a supported claim's evidence got, on the specification's ladder. */
+const levelOf = (claim: Claim) => (claim.fuzzed_by ? "fuzzed" : "passes");
+
+/**
+ * `claim` as this run found it on `target`: with every case that didn't pass
+ * (`notPassed`) as failing, whatever was expected of it.
+ */
+function asMeasured(claim: Proven, notPassed: string[], target: string | undefined): Proven {
+  const { level: _, fuzzed_by, ...rest } = claim;
+  const here: Proven = fuzzed_by && target === FUZZED_TARGET ? { ...rest, fuzzed_by } : rest;
+  if (claim.state === "unsupported") return here;
   return notPassed.length === 0
-    ? { ...rest, state: "supported", level: "passes", failing: [] }
-    : { ...rest, state: "partial", failing: notPassed };
+    ? { ...here, state: "supported", level: levelOf(here), failing: [] }
+    : { ...here, state: "partial", failing: notPassed };
 }
 
 test("TypeScript runtime support is proven by the wire vectors", () => {
@@ -160,12 +175,11 @@ test("TypeScript runtime support is proven by the wire vectors", () => {
         problems.push(`\`${id}\` lists \`${failing}\` as failing, but has no such case`);
       }
     }
-    // Every case of a supported feature passed, or there's a problem above:
-    // the ladder's first level.
-    const level = claim.state === "supported" ? { level: "passes" as const } : {};
+    // Every case of a supported feature passed, or there's a problem above.
+    const level = claim.state === "supported" ? { level: levelOf(claim) } as const : {};
     const found: Proven = { ...claim, ...level, proven_by: provenBy, failing: claim.failing ?? [] };
     proven[id] = found;
-    measured[id] = asMeasured(found, notPassed);
+    measured[id] = asMeasured(found, notPassed, process.env.CONFORMANCE_TARGET);
   }
 
   // Before the assertion below, so a target where a case fails is reported as such.
@@ -198,5 +212,26 @@ test("TypeScript runtime support is proven by the wire vectors", () => {
       wanted,
       "conformance-report.json is out of date. Run: CONFORMANCE_BLESS=1 npm test",
     );
+  }
+});
+
+// The Observatory would take a claim naming anything else back to `passes`.
+test("every property test a claim names exists", () => {
+  const props = new URL("test/prop/", RUNTIME);
+  // A test's name as it's written, a template's `${…}` standing for anything.
+  const names = readdirSync(props)
+    .filter((file) => file.endsWith(".test.ts"))
+    .flatMap((file) => [...readFileSync(new URL(file, props), "utf8").matchAll(/\btest\((["`])(.+?)\1, async/g)])
+    .map(([, , name]) => {
+      const fixed = name!.split(/\$\{.+?\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      return new RegExp(`^proptest/${fixed.join(".+")}$`);
+    });
+  assert.ok(names.length > 0, "no property tests found");
+
+  const { support } = readJson<{ support: Record<string, Claim> }>(SUPPORT);
+  for (const [id, claim] of Object.entries(support)) {
+    for (const key of claim.fuzzed_by ?? []) {
+      assert.ok(names.some((name) => name.test(key)), `\`${id}\` names \`${key}\`, which is no property test`);
+    }
   }
 });

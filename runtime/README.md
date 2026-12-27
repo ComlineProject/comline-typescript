@@ -67,13 +67,17 @@ and speak the same request and response bytes.
 - `test/conformance.test.ts` proves each claim against the vectors, and writes
   [`conformance-report.json`](conformance-report.json) with the cases proving
   it: a langsframew claims report (specification 0.19), each supported claim
-  at level `passes`. The docs' language reference is rendered from it.
+  at level `passes`, or at `fuzzed` when it names the property tests in
+  `test/prop/` that exercise it (`fuzzed_by`). The Observatory grants `fuzzed`
+  only if they ran clean in the nightly's `typescript.fuzz.json`. The docs'
+  language reference is rendered from the report.
 - The Observatory has a column per target instead: `claims.yml` runs the same
   test under Node on each (`x86_64-linux`, `aarch64-linux`, `aarch64-macos`,
   `x86_64-windows`) with `CONFORMANCE_CLAIMS=<path>` and
   `CONFORMANCE_TARGET=<target>`, which writes what the cases came to there, a
   failing one included, and publishes it as that target's column of
-  `typescript.claims.json` when it finishes.
+  `typescript.claims.json` when it finishes. The nightly runs on
+  `x86_64-linux`, so only that column's claims are at `fuzzed`.
 - The vectors and profiles are vendored in `test/conformance/` at the
   specification commit in `SPEC_REV`. CI checks that the copy is unedited.
 - `test/conformance-server.ts` serves the conformance stdio ops protocol (the
