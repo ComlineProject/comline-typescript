@@ -1,14 +1,14 @@
 {
-  "commit": "429664db46306a9fde49fa36a23fb84670bdb0d5",
+  "commit": "d8df51e8132d26d9a62d5fca06f62613c7c60ef2",
   "format": 1,
   "profile": "release",
-  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/52270058459",
+  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/52400836157",
   "runner": "github-hosted",
   "toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
-  "total_seconds": 48.6,
+  "total_seconds": 31.84,
   "units": {
     "comline-codegen-typescript": {
-      "seconds": 9.05
+      "seconds": 5.91
     }
   }
 }
