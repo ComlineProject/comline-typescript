@@ -253,7 +253,7 @@ jobs:
       - name: Generator's claims report
         run: |
           jq --arg commit "$GITHUB_SHA" '.commit = $commit' features.json > reports/typescript-codegen.claims.json
-      - uses: Kinflou/langsframew/.github/actions/publish-report@2637d7d2365be4631e1484ae30772f10634b81e9 # v0.7.0
+      - uses: Kinflou/langsframew/.github/actions/publish-report@45e065ad02c19c22998dacfa58221e6465acf5a2 # v0.20.0
         with:
           reports: >-
             reports/typescript.size.json reports/typescript.coverage.json
@@ -262,3 +262,5 @@ jobs:
             reports/typescript-codegen.bench.json
           readme: .github/reports-branch.md
           dry-run: ${{ github.ref != 'refs/heads/main' }}
+          site: ComlineProject/observatory/site.yml
+          site-token: ${{ secrets.OBSERVATORY_TOKEN }}
