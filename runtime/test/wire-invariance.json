@@ -302,6 +302,35 @@
       "PackedCodec"
     ]
   },
+  "framed/": {
+    "files": {
+      "framed/framed.ts": {
+        "irHash": "0xde8a5f7f963f5c23",
+        "protocolNumbers": [
+          0,
+          0
+        ],
+        "callTables": {
+          "LINK_CALLS": [
+            "now"
+          ]
+        },
+        "callsWritten": [
+          "0 now"
+        ],
+        "callsTaken": [
+          0
+        ]
+      }
+    },
+    "connectionIrHash": [
+      "0xde8a5f7f963f5c23"
+    ],
+    "hello": [],
+    "format": [
+      "TaggedCodec"
+    ]
+  },
   "handshake2/alien/": {
     "files": {
       "handshake2/alien/chat.ts": {

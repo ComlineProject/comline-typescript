@@ -1,10 +1,11 @@
-use comline_codegen::{GenerateRequest, Mode, PackageMeta, TargetLanguage};
+use comline_codegen::{GeneratedFile, GenerateRequest, Mode, PackageMeta, TargetLanguage};
 use comline_codegen_typescript::generate_typescript;
 use comline_core::schema::ir::frozen::types::{Literal, PrimitiveType, TypeRef};
 use comline_core::schema::ir::frozen::unit::{ConfigValue, FrozenArgument, FrozenUnit};
 use comline_core::schema::ir::frozen::unit_items;
 use comline_core::schema::ir::compiler::interpreter::incremental::IncrementalInterpreter;
 use comline_core::schema::ir::compiler::Compile;
+use comline_core::wire::WireKind;
 
 fn code_req(schemas: &[(String, Vec<FrozenUnit>)]) -> GenerateRequest {
     GenerateRequest {
@@ -621,6 +622,114 @@ fn a_third_party_handshake_is_imported_and_run() {
              re-bless with TS_BLESS=1 cargo test -p comline-codegen-typescript"
         );
     }
+}
+
+/// `Link`, on a connection over `envelope`, with the request's mappings and
+/// `declared`, each by name, kind, class and the grammar it writes. They come
+/// from `package`, and every envelope frames both ways and names the protocol.
+fn on_a_declared_connection(
+    wire_format: &str,
+    envelope: &str,
+    package: &str,
+    declared: &[(&str, WireKind, &str, Option<&str>)],
+) -> Vec<GeneratedFile> {
+    let mut units = hello_units("comline.handshake@1");
+    units.retain(|u| matches!(u, FrozenUnit::Protocol(unit_items::Protocol { name, .. }) if name == "Link"));
+    if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = &mut units[0] {
+        parameters.push(FrozenUnit::Property { name: "envelope".into(), value: ConfigValue::Str(envelope.into()) });
+        // JSON-RPC is on a connection only where the client provides something.
+        parameters.push(FrozenUnit::Property { name: "provider".into(), value: ConfigValue::Name("Multiple".into()) });
+    }
+    let schemas = vec![("framed".to_string(), units)];
+    let mut req = GenerateRequest { wire_format: wire_format.into(), ..code_req(&schemas) };
+    for (name, kind, class, grammar) in declared {
+        let facts: &[(&str, &str)] = match kind {
+            WireKind::Envelope => &[("directions", "both"), ("protocol", "named")],
+            _ => &[],
+        };
+        req.wire.insert(
+            name.to_string(),
+            comline_codegen::protocol::WireMapping {
+                type_path: class.to_string(),
+                package: Some(package.into()),
+                kind: Some(*kind),
+                grammar: grammar.map(str::to_string),
+                facts: facts.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+                ..Default::default()
+            },
+        );
+    }
+    generate_typescript(&req).unwrap()
+}
+
+fn contents<'a>(files: &'a [GeneratedFile], name: &str) -> &'a str {
+    &files.iter().find(|f| f.path.to_str() == Some(name)).unwrap().contents
+}
+
+/// A package's own envelope on a connection is passed to it, rather than left
+/// to the runtime's default (comline-typescript#252). Kept in
+/// `runtime/test/generated/framed/`, which `runtime/test/declared-wire.test.ts`
+/// runs over an envelope and a format no official one could be taken for.
+/// Regenerate with `TS_BLESS=1 cargo test -p comline-codegen-typescript`.
+#[test]
+fn a_declared_envelope_opens_the_connection() {
+    // Imported by path, so that Node finds the stub when the test runs.
+    let files = on_a_declared_connection("com.acme.tagged@1", "com.acme.framed@1", "../acme-wire.js", &[
+        ("com.acme.framed@1", WireKind::Envelope, "FramedEnvelope", None),
+        ("com.acme.tagged@1", WireKind::Format, "TaggedCodec", None),
+    ]);
+    let connection = contents(&files, "connection.ts");
+    assert!(connection.contains("import { FramedEnvelope } from \"../acme-wire.js\";\n"), "{connection}");
+    for side in ["accept", "connect"] {
+        let open = format!("await Connection.{side}(transport, Format, CONNECTION_IR_HASH, new FramedEnvelope())");
+        assert!(connection.contains(&open), "{connection}");
+    }
+    for name in ["framed.ts", "connection.ts", "wire.ts"] {
+        let generated = contents(&files, name);
+        let path = format!("{}/../runtime/test/generated/framed/{name}", env!("CARGO_MANIFEST_DIR"));
+        if std::env::var_os("TS_BLESS").is_some() {
+            std::fs::create_dir_all(std::path::Path::new(&path).parent().unwrap()).unwrap();
+            std::fs::write(&path, generated).unwrap();
+            continue;
+        }
+        assert_eq!(
+            generated,
+            std::fs::read_to_string(&path).unwrap_or_default(),
+            "generated {name} drifted from runtime/test/generated/framed/ — \
+             re-bless with TS_BLESS=1 cargo test -p comline-codegen-typescript"
+        );
+    }
+}
+
+/// An envelope that writes JSON encodes with the package's format where that
+/// writes JSON, and with `json@1` only where it doesn't (generation#119).
+#[test]
+fn a_declared_json_format_is_used_on_an_envelope_writing_json() {
+    let opens = |wire_format: &str, envelope: &str| {
+        let files = on_a_declared_connection(wire_format, envelope, "acme-wire", &[
+            ("com.acme.fastjson@1", WireKind::Format, "FastJson", Some("json")),
+            ("com.acme.jsonlines@1", WireKind::Envelope, "JsonLines", Some("json")),
+        ]);
+        let connection = contents(&files, "connection.ts");
+        let at = connection.find("Connection.accept(").unwrap();
+        connection[at..].split(");").next().unwrap().to_string() + ")"
+    };
+    assert_eq!(
+        opens("com.acme.fastjson@1", "jsonrpc@1"),
+        "Connection.accept(transport, new FastJson(), CONNECTION_IR_HASH, new JsonRpcConnectionEnvelope())"
+    );
+    assert_eq!(
+        opens("comline.packed@1", "jsonrpc@1"),
+        "Connection.accept(transport, new JsonCodec(), CONNECTION_IR_HASH, new JsonRpcConnectionEnvelope())"
+    );
+    assert_eq!(
+        opens("com.acme.fastjson@1", "com.acme.jsonlines@1"),
+        "Connection.accept(transport, new FastJson(), CONNECTION_IR_HASH, new JsonLines())"
+    );
+    assert_eq!(
+        opens("comline.packed@1", "com.acme.jsonlines@1"),
+        "Connection.accept(transport, new JsonCodec(), CONNECTION_IR_HASH, new JsonLines())"
+    );
 }
 
 #[test]
