@@ -16,7 +16,22 @@ import {
 
 /** Canonical digest of the frozen IR this file was generated from — the
 *  two ends of a connection must agree on it. */
-export const IR_HASH = 0x673441a3a9219508n;
+export const IR_HASH = 0x81e5d8b7677e02d2n;
+
+export interface Hoarse {
+}
+
+export const HoarseLayout: Layout = { struct: [] };
+
+export class HoarseError extends Error {
+    static readonly ordinal = 0;
+    readonly data: Hoarse;
+    constructor(data: Hoarse) {
+        super("Hoarse");
+        this.data = data;
+        this.name = "HoarseError";
+    }
+}
 
 export interface ChatShoutParams {
     text: string;
@@ -40,6 +55,7 @@ export interface ChatHelloParams {
 export const ChatHelloParamsLayout: Layout = { struct: [["name", "string"]] };
 
 export interface Chat {
+    /** @throws {HoarseError} */
     shout(peer: Peer, params: ChatShoutParams): Promise<number>;
     whisper(peer: Peer, params: ChatWhisperParams): Promise<number>;
     hello(peer: Peer, params: ChatHelloParams): Promise<number>;
@@ -75,7 +91,8 @@ export class ChatDispatcher implements Dispatch {
                 try {
                     const p = codec.decode<ChatShoutParams>(params, ChatShoutParamsLayout);
                     reply.ok(codec.encode((await this.impl.shout(peer, p)) ?? null, "u32"));
-                } catch {
+                } catch (e) {
+                    if (e instanceof HoarseError) { reply.err(HoarseError.ordinal, codec.encode(e.data, HoarseLayout)); return; }
                     reply.fault();
                 }
                 return;
@@ -125,7 +142,12 @@ export class ChatSender {
         const env = await this.peer.call(ChatSender.PROTOCOL, { id: 1, name: "shout" }, params, { layout: ChatShoutParamsLayout });
         if ("ok" in env) return this.peer.codec.decode<number>(env.ok, "u32");
         if ("fault" in env) throw RuntimeError.provider();
-        throw RuntimeError.remote(env.err.id);
+        switch (env.err.id) {
+            case HoarseError.ordinal:
+                throw new HoarseError(this.peer.codec.decode<Hoarse>(env.err.body, HoarseLayout));
+            default:
+                throw RuntimeError.remote(env.err.id);
+        }
     }
 
     async whisper(params: ChatWhisperParams): Promise<number> {

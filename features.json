@@ -115,6 +115,7 @@
           "proven_by": [
             "protocol",
             "error_shapes",
+            "handshake_2",
             "lockstep",
             "format_json"
           ],
@@ -336,6 +337,7 @@
           "proven_by": [
             "protocol",
             "error_shapes",
+            "handshake_2",
             "lockstep",
             "format_json"
           ],

@@ -12,10 +12,19 @@ import { unhex } from "./ops.js";
 const CORPUS = new URL("../../test/conformance/vectors/", import.meta.url);
 
 interface Message {
-  protocols: { number: number; line: { major: number; minor: number; patch: number }; shape_hash: string; functions: number[] }[];
+  protocols: {
+    number: number;
+    identity: string;
+    line: { major: number; minor: number; patch: number };
+    shape_hash: string;
+    functions: { number: number; identity: string }[];
+    additions?: { place: string; functions: number[]; added: { number: number; identity: string }[] }[];
+  }[];
 }
 
 const varint = (n: number): number[] => (n > 0x7f ? [(n & 0x7f) | 0x80, ...varint(n >>> 7)] : [n]);
+const list = <T>(items: T[], one: (item: T) => number[]): number[] => [...varint(items.length), ...items.flatMap(one)];
+const identified = (n: { number: number; identity: string }): number[] => [...varint(n.number), ...unhex(n.identity)];
 
 /** The case's Hello, as the header and the entries `buildHello` takes, written from its facts. */
 function parts(id: string): { header: Uint8Array; entries: ProtocolEntry[]; bytes: Uint8Array } {
@@ -24,40 +33,42 @@ function parts(id: string): { header: Uint8Array; entries: ProtocolEntry[]; byte
   };
   const found = cases.find((c) => c.id === `handshake-2/${id}`);
   assert.ok(found, id);
-  const entries = found.input.message.protocols.map(({ number, line, shape_hash, functions }) => ({
-    number,
+  const entries = found.input.message.protocols.map((p) => ({
+    number: p.number,
     bytes: Uint8Array.from([
-      ...varint(number),
-      ...varint(line.major),
-      ...varint(line.minor),
-      ...varint(line.patch),
-      ...unhex(shape_hash),
-      ...varint(functions.length),
-      ...functions.flatMap(varint),
+      ...identified(p),
+      ...varint(p.line.major),
+      ...varint(p.line.minor),
+      ...varint(p.line.patch),
+      ...unhex(p.shape_hash),
+      ...list(p.functions, identified),
+      ...list(p.additions ?? [], (a) => [...unhex(a.place), ...list(a.functions, varint), ...list(a.added, identified)]),
     ]),
   }));
   const bytes = unhex(found.bytes);
   // The header is what precedes the protocol list: its count, then the entries.
-  const list = entries.reduce((n, e) => n + e.bytes.length, varint(entries.length).length);
-  return { header: bytes.slice(0, bytes.length - list), entries, bytes };
+  const listed = entries.reduce((n, e) => n + e.bytes.length, varint(entries.length).length);
+  return { header: bytes.slice(0, bytes.length - listed), entries, bytes };
 }
 
 const hex = (bytes: Uint8Array): string => Buffer.from(bytes).toString("hex");
 
-test("every protocol, however it is split between provided and called, is the whole Hello", () => {
-  const { header, entries, bytes } = parts("hello");
-  const [zero, one] = entries as [ProtocolEntry, ProtocolEntry];
-  for (const [provided, called] of [
-    [[zero, one], []],
-    [[], [zero, one]],
-    [[zero], [one]],
-    [[one], [zero]],
-    [[one, zero], [one, zero]],
-    [[zero, zero], [one]],
-  ] as const) {
-    assert.equal(hex(buildHello(header, provided, called)), hex(bytes));
-  }
-});
+for (const id of ["hello", "hello-additions"]) {
+  test(`every protocol of ${id}, however it is split between provided and called, is the whole Hello`, () => {
+    const { header, entries, bytes } = parts(id);
+    const [zero, one] = entries as [ProtocolEntry, ProtocolEntry];
+    for (const [provided, called] of [
+      [[zero, one], []],
+      [[], [zero, one]],
+      [[zero], [one]],
+      [[one], [zero]],
+      [[one, zero], [one, zero]],
+      [[zero, zero], [one]],
+    ] as const) {
+      assert.equal(hex(buildHello(header, provided, called)), hex(bytes));
+    }
+  });
+}
 
 test("a subset is the Hello that lists those protocols", () => {
   const { header, entries } = parts("hello");

@@ -1706,11 +1706,17 @@ fn display_path(namespace: &str, name: &str) -> String {
     path
 }
 
-/// A Hello entry's line in a doc comment: its wire number, path, line and
-/// the numbers of its functions.
+/// A Hello entry's line in a doc comment: its wire number, path, line, the
+/// numbers of its functions and what their calls gained.
 fn hello_entry_doc(p: &comline_codegen::facts::HelloEntry) -> String {
-    let functions: Vec<String> = p.functions.iter().map(|(f, n)| format!("`{f}` {n}")).collect();
-    format!("{} `{}`, line {}: {}", p.number, display_path(&p.namespace, &p.name), p.line, functions.join(", "))
+    let functions: Vec<String> = p.functions.iter().map(|f| format!("`{}` {}", f.name, f.number)).collect();
+    let mut doc =
+        format!("{} `{}`, line {}: {}", p.number, display_path(&p.namespace, &p.name), p.line, functions.join(", "));
+    if !p.additions.is_empty() {
+        let added: Vec<String> = p.additions.iter().map(ToString::to_string).collect();
+        doc.push_str(&format!(". Added to their calls since they were released: {}", added.join(", ")));
+    }
+    doc
 }
 
 /// `bytes` as the rows of a `Uint8Array` literal, twelve to a row.

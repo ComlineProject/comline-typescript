@@ -2253,21 +2253,41 @@ fn generated_bounds_match_the_runtime_test_fixture() {
 const CHAT_V1: &str = "@envelope = \"comline.call@3\"\n@handshake = { name = \"comline.handshake@2\", newer_consumer = \"degrade\" }\n\
     protocol Chat {\n    function hello(name: string) -> u32;\n    function shout(text: string) -> u32;\n}\n";
 /// Version 0.2.0: `shout` moved first and `whisper` added. Each keeps its
-/// wire number, so an old peer still answers the right one.
-const CHAT_V2: &str = "@envelope = \"comline.call@3\"\n@handshake = { name = \"comline.handshake@2\", newer_consumer = \"degrade\" }\n\
-    protocol Chat {\n    function shout(text: string) -> u32;\n    function whisper(text: string) -> u32;\n    \
+/// wire number, so an old peer still answers the right one. `shout` can now
+/// end with an error too.
+const CHAT_V2: &str = "error Hoarse {\n    message = \"no voice left\"\n}\n\n\
+    @envelope = \"comline.call@3\"\n@handshake = { name = \"comline.handshake@2\", newer_consumer = \"degrade\" }\n\
+    protocol Chat {\n    function shout(text: string) -> u32 ! Hoarse;\n    function whisper(text: string) -> u32;\n    \
     function hello(name: string) -> u32;\n}\n";
 
+/// Another build after 0.1.0, which added another function than [`CHAT_V2`]:
+/// each got the next free number, so number 2 is `whisper` there and `kick` here.
+/// So did the error that `shout` can end with: 0 is `Hoarse` there and `Banned` here.
+const CHAT_FORK: &str = "error Banned {\n    message = \"not allowed to shout\"\n}\n\n\
+    @envelope = \"comline.call@3\"\n@handshake = { name = \"comline.handshake@2\", newer_consumer = \"degrade\" }\n\
+    protocol Chat {\n    function hello(name: string) -> u32;\n    function shout(text: string) -> u32 ! Banned;\n    \
+    function kick(name: string) -> u32;\n}\n";
+
+/// What a number stands for, in these tests' facts: the name, in hex. The
+/// handshake takes the first 4 bytes.
+fn hex(name: &str) -> String {
+    name.bytes().map(|b| format!("{b:02x}")).collect()
+}
+
 /// The facts core's history would give `chat::Chat` at `version`, with the
-/// wire entries' real parameter hashes. The same as comline-rust's test, so the
-/// two languages' output can meet.
+/// wire entries' real parameter hashes, where `shout` (1) has gained the
+/// `errors` since 0.1.0. The same as comline-rust's test, so the two
+/// languages' output can meet.
 fn chat_facts(
     id: &str,
     version: &str,
     shape: &str,
     functions: &[(&str, u16)],
+    errors: &[(&str, u32)],
 ) -> comline_codegen::facts::PackageFacts {
-    use comline_codegen::facts::{WireEntryFacts, FunctionFacts, PackageFacts, ProtocolFacts};
+    use comline_codegen::facts::{
+        AddedFacts, AdditionFacts, FunctionFacts, PackageFacts, ProtocolFacts, WireEntryFacts,
+    };
     let wire_entry = |kind: &str, name: &str| {
         let e = comline_core::compat::wire_facts(kind, name, Default::default());
         WireEntryFacts {
@@ -2286,6 +2306,7 @@ fn chat_facts(
             name: "Chat".into(),
             line: "0.1.0".into(),
             number: 0,
+            identity: Some(hex("Chat")),
             shape_hash: shape.repeat(32),
             functions: functions
                 .iter()
@@ -2293,6 +2314,20 @@ fn chat_facts(
                     name: (*name).into(),
                     since: "0.1.0".into(),
                     number: *number,
+                    identity: Some(hex(name)),
+                })
+                .collect(),
+            additions: errors
+                .iter()
+                .map(|(name, number)| AdditionFacts {
+                    path: format!("chat::{name}"),
+                    place: format!("e44{number:05x}"),
+                    functions: vec![1],
+                    added: vec![AddedFacts {
+                        name: (*name).into(),
+                        number: *number,
+                        identity: hex(name),
+                    }],
                 })
                 .collect(),
         }],
@@ -2314,9 +2349,10 @@ fn chat_req(source: &str, facts: comline_codegen::facts::PackageFacts) -> Genera
     req
 }
 
-/// Three packages' output, kept in `runtime/test/generated/handshake2/` so the
+/// Four packages' output, kept in `runtime/test/generated/handshake2/` so the
 /// Node job runs them against each other (`generated-handshake2.test.ts`):
-/// `old` (0.1.0), `new` (0.2.0, functions reordered and one added) and
+/// `old` (0.1.0), `new` (0.2.0, functions reordered, and one and an error
+/// added), `fork` (another function and another error added instead) and
 /// `alien` (the 0.1.0 schema under another package id). Regenerate with
 /// `TS_BLESS=1`.
 #[test]
@@ -2325,10 +2361,10 @@ fn generated_handshake2_matches_the_runtime_test_fixture() {
     const ALIEN: &str = "fedcba9876543210fedcba9876543210";
     let v1 = [("hello", 0), ("shout", 1)];
     let packages = [
-        ("old", chat_req(CHAT_V1, chat_facts(ID, "0.1.0", "aa", &v1))),
+        ("old", chat_req(CHAT_V1, chat_facts(ID, "0.1.0", "aa", &v1, &[]))),
         (
             "alien",
-            chat_req(CHAT_V1, chat_facts(ALIEN, "0.1.0", "aa", &v1)),
+            chat_req(CHAT_V1, chat_facts(ALIEN, "0.1.0", "aa", &v1, &[])),
         ),
         (
             "new",
@@ -2339,6 +2375,20 @@ fn generated_handshake2_matches_the_runtime_test_fixture() {
                     "0.2.0",
                     "bb",
                     &[("shout", 1), ("whisper", 2), ("hello", 0)],
+                    &[("Hoarse", 0)],
+                ),
+            ),
+        ),
+        (
+            "fork",
+            chat_req(
+                CHAT_FORK,
+                chat_facts(
+                    ID,
+                    "0.2.0-dev.1",
+                    "cc",
+                    &[("hello", 0), ("shout", 1), ("kick", 2)],
+                    &[("Banned", 0)],
                 ),
             ),
         ),
@@ -2403,8 +2453,15 @@ fn subset_req() -> GenerateRequest {
         name: name.into(),
         line: "0.1.0".into(),
         number,
+        identity: Some(hex(name)),
         shape_hash: shape.repeat(32),
-        functions: vec![FunctionFacts { name: function.into(), since: "0.1.0".into(), number: 0 }],
+        functions: vec![FunctionFacts {
+            name: function.into(),
+            since: "0.1.0".into(),
+            number: 0,
+            identity: Some(hex(function)),
+        }],
+        additions: vec![],
     };
     let facts = PackageFacts {
         id: Some("0123456789abcdef0123456789abcdef".into()),
@@ -2460,6 +2517,7 @@ fn call3_without_its_facts_is_refused() {
             "0.1.0",
             "aa",
             &[("hello", 0), ("shout", 1)],
+            &[],
         ),
     );
     req.facts = None;

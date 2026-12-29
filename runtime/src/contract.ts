@@ -59,7 +59,7 @@ export interface Unavailable {
   readonly protocol: string;
   /** The call; absent when it's the protocol that was refused to be provided. */
   readonly function?: string;
-  /** Why the connection refused the protocol; absent when the peer lacks the function. */
+  /** Why the connection refused the protocol; absent when the peer lacks the function as this end has it. */
   readonly refused?: RefusalReason;
 }
 
@@ -155,7 +155,7 @@ export class RuntimeError extends Error {
     const call = `\`${unavailable.protocol}.${unavailable.function}\``;
     e.message =
       unavailable.refused === undefined
-        ? `${call} wasn't called: the peer lacks it`
+        ? `${call} wasn't called: the peer lacks it as this end has it`
         : `${call} wasn't called: the connection refused protocol \`${unavailable.protocol}\` (${unavailable.refused})`;
     return Object.assign(e, { unavailable });
   }

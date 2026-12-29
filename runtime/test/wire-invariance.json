@@ -151,7 +151,7 @@
       "0xe9ca523b62a2c19f"
     ],
     "hello": [
-      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb401ffa14eb2bc0ae6184d69b5acc570917e0258809aaf4b47d56c69b2c1fc9d4330c102000001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0100010001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0100"
+      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb401ffa14eb2bc0ae6184d69b5acc570917e0258809aaf4b47d56c69b2c1fc9d4330c10200a1b200000001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0100f1e200000001a1b200010001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0100f1e2000000"
     ],
     "format": [
       "PackedCodec"
@@ -296,7 +296,7 @@
       "0x55e3b94344a9c775"
     ],
     "hello": [
-      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c101000001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0100"
+      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10100a1b200000001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0100f1e2000000"
     ],
     "format": [
       "PackedCodec"
@@ -359,7 +359,44 @@
       "0xfdf2eedae517a5a0"
     ],
     "hello": [
-      "434f020100fedcba9876543210fedcba987654321000010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10100000100aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa020001"
+      "434f020100fedcba9876543210fedcba987654321000010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c1010043686174000100aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa020068656c6c0173686f7500"
+    ],
+    "format": [
+      "PackedCodec"
+    ]
+  },
+  "handshake2/fork/": {
+    "files": {
+      "handshake2/fork/chat.ts": {
+        "irHash": "0x137dddddc074d05d",
+        "protocolNumbers": [
+          0,
+          0
+        ],
+        "callTables": {
+          "CHAT_CALLS": [
+            "hello",
+            "shout",
+            "kick"
+          ]
+        },
+        "callsWritten": [
+          "0 hello",
+          "1 shout",
+          "2 kick"
+        ],
+        "callsTaken": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    "connectionIrHash": [
+      "0x137dddddc074d05d"
+    ],
+    "hello": [
+      "434f0201000123456789abcdef0123456789abcdef000200056465762e31030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c1010043686174000100cccccccccccccccccccccccccccccccc030068656c6c0173686f75026b69636b01e44000000101010042616e6e"
     ],
     "format": [
       "PackedCodec"
@@ -368,7 +405,7 @@
   "handshake2/new/": {
     "files": {
       "handshake2/new/chat.ts": {
-        "irHash": "0x673441a3a9219508",
+        "irHash": "0x81e5d8b7677e02d2",
         "protocolNumbers": [
           0,
           0
@@ -393,10 +430,10 @@
       }
     },
     "connectionIrHash": [
-      "0x673441a3a9219508"
+      "0x81e5d8b7677e02d2"
     ],
     "hello": [
-      "434f0201000123456789abcdef0123456789abcdef00020000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10100000100bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb03000102"
+      "434f0201000123456789abcdef0123456789abcdef00020000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c1010043686174000100bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb030068656c6c0173686f75027768697301e440000001010100486f6172"
     ],
     "format": [
       "PackedCodec"
@@ -430,7 +467,7 @@
       "0xfdf2eedae517a5a0"
     ],
     "hello": [
-      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10100000100aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa020001"
+      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c1010043686174000100aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa020068656c6c0173686f7500"
     ],
     "format": [
       "PackedCodec"
@@ -579,7 +616,7 @@
       "0xa6f61afefe65d74a"
     ],
     "hello": [
-      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c101000001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0100"
+      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10100a1b200000001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0100f1e2000000"
     ],
     "format": [
       "PackedCodec"
@@ -732,7 +769,7 @@
       "0xd282d0bb4270cc60"
     ],
     "hello": [
-      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10400000100aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa010001000100bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb010002000100cccccccccccccccccccccccccccccccc010003000100dddddddddddddddddddddddddddddddd0100"
+      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c1040043686174000100aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa010073656e6400014576656e000100bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb010073686f77000241646d69000100cccccccccccccccccccccccccccccccc01006b69636b0003416c6572000100dddddddddddddddddddddddddddddddd01007261697300"
     ],
     "format": [
       "PackedCodec"
