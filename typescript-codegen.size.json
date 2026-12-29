@@ -1,12 +1,12 @@
 {
   "artifacts": {
     "generator/wasm32-wasip1": {
-      "bytes": 1544385,
-      "gzip_bytes": 463066
+      "bytes": 1548090,
+      "gzip_bytes": 463463
     }
   },
-  "commit": "d8df51e8132d26d9a62d5fca06f62613c7c60ef2",
+  "commit": "d5c56c443d408ae8c3e1255c3f70ae1ce9f710b0",
   "format": 1,
-  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/52400836157",
+  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/52424055510",
   "toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
 }
