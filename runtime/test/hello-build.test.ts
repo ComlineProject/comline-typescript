@@ -12,7 +12,13 @@ import { unhex } from "./ops.js";
 const CORPUS = new URL("../../test/conformance/vectors/", import.meta.url);
 
 interface Message {
-  protocols: { number: number; line: { major: number; minor: number; patch: number }; shape_hash: string; functions: number[] }[];
+  protocols: {
+    number: number;
+    identity: string;
+    line: { major: number; minor: number; patch: number };
+    shape_hash: string;
+    functions: { number: number; identity: string }[];
+  }[];
 }
 
 const varint = (n: number): number[] => (n > 0x7f ? [(n & 0x7f) | 0x80, ...varint(n >>> 7)] : [n]);
@@ -24,16 +30,17 @@ function parts(id: string): { header: Uint8Array; entries: ProtocolEntry[]; byte
   };
   const found = cases.find((c) => c.id === `handshake-2/${id}`);
   assert.ok(found, id);
-  const entries = found.input.message.protocols.map(({ number, line, shape_hash, functions }) => ({
+  const entries = found.input.message.protocols.map(({ number, identity, line, shape_hash, functions }) => ({
     number,
     bytes: Uint8Array.from([
       ...varint(number),
+      ...unhex(identity),
       ...varint(line.major),
       ...varint(line.minor),
       ...varint(line.patch),
       ...unhex(shape_hash),
       ...varint(functions.length),
-      ...functions.flatMap(varint),
+      ...functions.flatMap((f) => [...varint(f.number), ...unhex(f.identity)]),
     ]),
   }));
   const bytes = unhex(found.bytes);

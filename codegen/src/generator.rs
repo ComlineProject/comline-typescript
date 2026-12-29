@@ -1709,7 +1709,7 @@ fn display_path(namespace: &str, name: &str) -> String {
 /// A Hello entry's line in a doc comment: its wire number, path, line and
 /// the numbers of its functions.
 fn hello_entry_doc(p: &comline_codegen::facts::HelloEntry) -> String {
-    let functions: Vec<String> = p.functions.iter().map(|(f, n)| format!("`{f}` {n}")).collect();
+    let functions: Vec<String> = p.functions.iter().map(|f| format!("`{}` {}", f.name, f.number)).collect();
     format!("{} `{}`, line {}: {}", p.number, display_path(&p.namespace, &p.name), p.line, functions.join(", "))
 }
 

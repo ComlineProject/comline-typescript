@@ -2258,6 +2258,18 @@ const CHAT_V2: &str = "@envelope = \"comline.call@3\"\n@handshake = { name = \"c
     protocol Chat {\n    function shout(text: string) -> u32;\n    function whisper(text: string) -> u32;\n    \
     function hello(name: string) -> u32;\n}\n";
 
+/// Another build after 0.1.0, which added another function than [`CHAT_V2`]:
+/// each got the next free number, so number 2 is `whisper` there and `kick` here.
+const CHAT_FORK: &str = "@envelope = \"comline.call@3\"\n@handshake = { name = \"comline.handshake@2\", newer_consumer = \"degrade\" }\n\
+    protocol Chat {\n    function hello(name: string) -> u32;\n    function shout(text: string) -> u32;\n    \
+    function kick(name: string) -> u32;\n}\n";
+
+/// What a wire number stands for, in these tests' facts: the name, in hex. The
+/// handshake takes the first 4 bytes.
+fn identity(name: &str) -> Option<String> {
+    Some(name.bytes().map(|b| format!("{b:02x}")).collect())
+}
+
 /// The facts core's history would give `chat::Chat` at `version`, with the
 /// wire entries' real parameter hashes. The same as comline-rust's test, so the
 /// two languages' output can meet.
@@ -2286,6 +2298,7 @@ fn chat_facts(
             name: "Chat".into(),
             line: "0.1.0".into(),
             number: 0,
+            identity: identity("Chat"),
             shape_hash: shape.repeat(32),
             functions: functions
                 .iter()
@@ -2293,6 +2306,7 @@ fn chat_facts(
                     name: (*name).into(),
                     since: "0.1.0".into(),
                     number: *number,
+                    identity: identity(name),
                 })
                 .collect(),
         }],
@@ -2314,11 +2328,11 @@ fn chat_req(source: &str, facts: comline_codegen::facts::PackageFacts) -> Genera
     req
 }
 
-/// Three packages' output, kept in `runtime/test/generated/handshake2/` so the
+/// Four packages' output, kept in `runtime/test/generated/handshake2/` so the
 /// Node job runs them against each other (`generated-handshake2.test.ts`):
-/// `old` (0.1.0), `new` (0.2.0, functions reordered and one added) and
-/// `alien` (the 0.1.0 schema under another package id). Regenerate with
-/// `TS_BLESS=1`.
+/// `old` (0.1.0), `new` (0.2.0, functions reordered and one added), `fork`
+/// (another function added instead) and `alien` (the 0.1.0 schema under
+/// another package id). Regenerate with `TS_BLESS=1`.
 #[test]
 fn generated_handshake2_matches_the_runtime_test_fixture() {
     const ID: &str = "0123456789abcdef0123456789abcdef";
@@ -2339,6 +2353,18 @@ fn generated_handshake2_matches_the_runtime_test_fixture() {
                     "0.2.0",
                     "bb",
                     &[("shout", 1), ("whisper", 2), ("hello", 0)],
+                ),
+            ),
+        ),
+        (
+            "fork",
+            chat_req(
+                CHAT_FORK,
+                chat_facts(
+                    ID,
+                    "0.2.0-dev.1",
+                    "cc",
+                    &[("hello", 0), ("shout", 1), ("kick", 2)],
                 ),
             ),
         ),
@@ -2403,8 +2429,14 @@ fn subset_req() -> GenerateRequest {
         name: name.into(),
         line: "0.1.0".into(),
         number,
+        identity: identity(name),
         shape_hash: shape.repeat(32),
-        functions: vec![FunctionFacts { name: function.into(), since: "0.1.0".into(), number: 0 }],
+        functions: vec![FunctionFacts {
+            name: function.into(),
+            since: "0.1.0".into(),
+            number: 0,
+            identity: identity(function),
+        }],
     };
     let facts = PackageFacts {
         id: Some("0123456789abcdef0123456789abcdef".into()),
