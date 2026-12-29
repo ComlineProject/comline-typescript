@@ -56,3 +56,11 @@ fn every_fixture_is_benched() {
     generated.dedup();
     assert_eq!(benched, generated);
 }
+
+/// Which wire entries to use, and what one does, come from `comline_codegen`:
+/// telling official ones apart by name left a declared envelope out of the
+/// connection (comline-typescript#252).
+#[test]
+fn no_official_wire_entry_is_named() {
+    comline_conformance::wire_names::assert_unnamed(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"));
+}

@@ -34,14 +34,14 @@
 //! `tsconfig.json`, and an `index.ts` barrel per namespace level
 //! ([`NamespaceTree`], laid out by [`TsLayout`]). See design/generation.md.
 
-use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 
 use comline_core::schema::ir::frozen::types::{Literal, PrimitiveType, TypeRef};
 use comline_core::schema::ir::frozen::schema_ir_hash;
-use comline_core::schema::idl::annotations::{MethodNames, IMPLICIT_HANDSHAKE, FORMAT_JSON, ENVELOPE_JSONRPC, HANDSHAKE_NONE};
+use comline_core::schema::idl::annotations::MethodNames;
+use comline_core::wire::WireKind;
 use comline_core::schema::ir::frozen::unit::{FrozenUnit, Guarantee};
 use comline_core::schema::ir::frozen::unit_items;
 use comline_core::schema::ir::unverified;
@@ -59,6 +59,7 @@ use comline_codegen::validation::{Validation, Value};
 
 use crate::ident::{ident, is_reserved, method_ident};
 use crate::imports;
+use comline_codegen::opening::{Entry, Opening};
 use comline_codegen::protocol::{WireMapping, Packages};
 use comline_codegen::{GenerateRequest, GeneratedFile, Mode, PackageMeta};
 
@@ -94,6 +95,14 @@ pub fn generate_typescript(req: &GenerateRequest) -> Result<Vec<GeneratedFile>> 
     // MessagePack has no TypeScript mapping, but the support table has
     // already refused it.
     comline_codegen::wire::check(req)?;
+    // And resolves to what it opens with, which rendering then relies on.
+    for (_, units) in &req.schemas {
+        for unit in units {
+            if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = unit {
+                Opening::of_protocol(req, parameters)?;
+            }
+        }
+    }
     // A protocol addressed by wire numbers, or running `comline.handshake@2`, has the
     // facts it needs; nothing is ever numbered by position instead.
     comline_codegen::facts::check(req)?;
@@ -498,7 +507,7 @@ fn derived_names(
                 ..
             }) => {
                 any_protocol = true;
-                any_formatted |= !writes_json(parameters, wire);
+                any_formatted |= uses_format(parameters, wire);
                 derived.push(Derived::new(
                     format!("{proto}Dispatcher"),
                     format!("protocol `{proto}`'s dispatcher"),
@@ -643,7 +652,7 @@ fn schema_source(
                     namespace,
                     functions,
                     parameters,
-                    &envelope_choice(parameters, wire, &types),
+                    &envelope_choice(parameters, req, &types),
                     method_names,
                     addressing,
                     &errors,
@@ -668,7 +677,7 @@ fn schema_source(
         .iter()
         .filter_map(|u| match u {
             FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) if !on_connection(parameters) => {
-                Some(envelope_choice(parameters, wire, &types))
+                Some(envelope_choice(parameters, req, &types))
             }
             _ => None,
         })
@@ -680,7 +689,7 @@ fn schema_source(
     // Whether a protocol here encodes with the package's codec: an envelope that
     // writes JSON carries it whatever it says.
     let formatted = units.iter().any(|u| {
-        matches!(u, FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) if !writes_json(parameters, wire))
+        matches!(u, FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) if uses_format(parameters, wire))
     });
 
     // The runtime import and the `IR_HASH` const, which only depend on the
@@ -700,32 +709,29 @@ fn schema_source(
             matches!(u, FrozenUnit::Protocol(unit_items::Protocol { name, parameters, .. })
                 if on_connection(parameters)
                     && connections::reached(req.packages(), namespace, name)
-                    && connections::handshake_name(parameters) == comline_codegen::facts::HANDSHAKE_2)
+                    && opening(req, parameters).per_protocol)
         }) {
             values.push("checkCall");
         }
         values.extend(types.checks());
-        // Each lockstep envelope's class, then the package's codec, and JSON
-        // for a lockstep JSON-RPC protocol: the runtime's from the runtime
+        // Each lockstep envelope's class, then the package's codec, and the
+        // codec of one that writes a grammar: the runtime's from the runtime
         // import, any other package's from an import of its own.
-        for pick in picks.iter().filter(|p| !p.jsonrpc).chain(picks.iter().filter(|p| p.jsonrpc)) {
+        for pick in picks.iter().filter(|p| p.own_format.is_none()).chain(picks.iter().filter(|p| p.own_format.is_some())) {
             import_class(wire, &pick.name, &mut values, &mut external);
         }
         // The package's codec, where this file defines `Format` itself.
         if formatted && package.wire.is_none() {
             import_class(wire, &req.wire_format, &mut values, &mut external);
         }
-        if picks.iter().any(|p| p.json) {
-            import_class(wire, FORMAT_JSON, &mut values, &mut external);
+        for format in picks.iter().filter_map(|p| p.own_format.as_deref()) {
+            import_class(wire, format, &mut values, &mut external);
         }
         // A lockstep protocol's own handshake, which its helpers construct.
         for (name, _) in picks.iter().filter_map(|p| p.handshake.as_ref()) {
             import_class(wire, name, &mut values, &mut external);
         }
-        let any_none = units.iter().any(|u| {
-            matches!(u, FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) if no_handshake(parameters) && !on_connection(parameters))
-        });
-        if any_none {
+        if picks.iter().any(|p| p.no_handshake) {
             values.push("NoHandshake");
         }
         runtime_import.push_str("import {\n");
@@ -757,7 +763,7 @@ fn schema_source(
         runtime_import.push_str("} from \"@comline/runtime\";\n\n");
         runtime_import.push_str(&external_imports(&external, |name| types.binding(name)));
         // Its helpers' default codec, from where the package defines it.
-        if package.wire.is_some() && picks.iter().any(|p| !p.json) {
+        if package.wire.is_some() && picks.iter().any(|p| p.own_format.is_none()) {
             runtime_import.push_str(&format!(
                 "import {{ Format }} from \"{}\";\n\n",
                 relative_specifier(namespace, WIRE_MODULE)
@@ -1056,47 +1062,88 @@ fn string_enum(name: &str, variants: &[FrozenUnit]) -> String {
 
 // ── envelope selection ──────────────────────────────────────────────────────
 
+/// What a protocol opens with, as this file writes it: the kernel's
+/// [`Opening`], each entry by the class it maps to.
 struct EnvelopeChoice {
     /// The wire entry's canonical name: `comline.call@2`, `jsonrpc@1`, or a
     /// namespaced one.
     name: String,
     /// The class it maps to: `Call1Envelope`, `JsonRpcEnvelope`.
     ctor: String,
-    jsonrpc: bool,
-    /// Whether it writes JSON, which it carries whatever the package's format is.
-    json: bool,
-    /// What its helpers encode with when not told: JSON's codec if it writes
-    /// JSON, the package's `Format` otherwise.
+    /// The class it runs on a connection with, unless that's the one
+    /// `Connection` defaults to ([`connection_envelope`]).
+    connection: Option<String>,
+    /// The canonical name of the format it encodes with when it writes a
+    /// grammar of its own (JSON); `None` for the package's `Format`.
+    own_format: Option<String>,
+    /// What its helpers encode with when not told: that format's codec, or
+    /// the package's `Format`.
     codec: String,
-    /// The protocol's handshake when it's neither `comline.handshake@1` nor `none`:
-    /// its canonical name and the class it maps to. Those two keep their own
-    /// paths (the runtime's default, and `NoHandshake`), so what's generated
-    /// for them doesn't change.
+    /// No handshake runs (`@handshake = "none"`): the runtime's
+    /// `NoHandshake` is passed.
+    no_handshake: bool,
+    /// The protocol's handshake when it isn't the one the runtime defaults
+    /// to: its canonical name and the class it maps to.
     handshake: Option<(String, String)>,
 }
 
-/// A protocol's envelope: its `@envelope`, which core has filled in from the
-/// package's `wire.envelope`, else `comline.call@2`, mapped to the class the
-/// request's wire entries (`wire::check` has vouched for it).
-fn envelope_choice(parameters: &[FrozenUnit], wire: &Wire, types: &TypeMapper) -> EnvelopeChoice {
-    let name = connections::envelope_name(parameters);
-    let jsonrpc = name == ENVELOPE_JSONRPC;
-    let json = comline_codegen::wire::writes_json(wire, &name);
+/// What a protocol with these `parameters` opens with. `generate_typescript`
+/// has made sure every protocol's resolves.
+fn opening<'r>(req: &'r GenerateRequest, parameters: &[FrozenUnit]) -> Opening<'r> {
+    Opening::of_protocol(req, parameters).expect("checked before rendering")
+}
+
+fn envelope_choice(parameters: &[FrozenUnit], req: &GenerateRequest, types: &TypeMapper) -> EnvelopeChoice {
+    let wire = &req.wire;
+    let opening = opening(req, parameters);
+    let own_format = opening.grammar.as_ref().map(|_| opening.format.name.to_string());
     EnvelopeChoice {
-        ctor: class_ref(wire, &name, types),
-        codec: if json { format!("new {}()", class_ref(wire, FORMAT_JSON, types)) } else { "Format".to_string() },
-        jsonrpc,
-        json,
-        handshake: custom_handshake(parameters, wire)
-            .map(|(handshake, _)| { let class = class_ref(wire, &handshake, types); (handshake, class) }),
-        name,
+        name: opening.envelope.name.to_string(),
+        ctor: class_ref(wire, opening.envelope.name, types),
+        connection: connection_envelope(opening.envelope).map(str::to_string),
+        codec: match &own_format {
+            Some(format) => format!("new {}()", class_ref(wire, format, types)),
+            None => "Format".to_string(),
+        },
+        own_format,
+        no_handshake: opening.handshake.is_none(),
+        handshake: opening
+            .handshake
+            .filter(|handshake| !is_runtime_class(*handshake, RUNTIME_HANDSHAKE))
+            .map(|handshake| (handshake.name.to_string(), class_ref(wire, handshake.name, types))),
     }
 }
 
-/// Whether a protocol's envelope writes JSON, which it carries whatever the
-/// package's format is.
-fn writes_json(parameters: &[FrozenUnit], wire: &Wire) -> bool {
-    comline_codegen::wire::writes_json(wire, &connections::envelope_name(parameters))
+/// The handshake class the runtime's `Client`, `Server` and `Connection` run
+/// when none is passed.
+const RUNTIME_HANDSHAKE: &str = "Handshake1";
+
+/// The envelope class the runtime's `Connection` uses when none is passed.
+const RUNTIME_CONNECTION_ENVELOPE: &str = "Call2Envelope";
+
+/// Whether `entry` maps to the runtime's own `class`.
+fn is_runtime_class(entry: Entry, class: &str) -> bool {
+    entry.mapping.package.as_deref() == Some(RUNTIME_PACKAGE) && entry.mapping.type_path == class
+}
+
+/// The class a connection on `envelope` is given: the one it maps to, or
+/// `None` where that's what `Connection` defaults to. The runtime has a
+/// second class for JSON-RPC on a connection, beside the lockstep one its
+/// mapping names.
+fn connection_envelope(envelope: Entry<'_>) -> Option<&str> {
+    if is_runtime_class(envelope, RUNTIME_CONNECTION_ENVELOPE) {
+        None
+    } else if is_runtime_class(envelope, "JsonRpcEnvelope") {
+        Some("JsonRpcConnectionEnvelope")
+    } else {
+        Some(&envelope.mapping.type_path)
+    }
+}
+
+/// Whether a protocol encodes with the package's `Format`: its envelope
+/// carries bytes, and writes no grammar of its own.
+fn uses_format(parameters: &[FrozenUnit], wire: &Wire) -> bool {
+    comline_codegen::wire::grammar(wire, WireKind::Envelope, &connections::envelope_name(parameters)).is_none()
 }
 
 /// The class the wire entry `name` maps to, as this file refers to it: under the
@@ -1107,16 +1154,6 @@ fn class_ref(wire: &Wire, name: &str, types: &TypeMapper) -> String {
         Some(_) => types.rt(class),
         None => class.to_string(),
     }
-}
-
-/// A protocol's handshake, canonical, and the class it maps to, when it's
-/// neither `comline.handshake@1` nor `none`.
-fn custom_handshake(parameters: &[FrozenUnit], wire: &Wire) -> Option<(String, String)> {
-    let name = connections::handshake_name(parameters);
-    (name != IMPLICIT_HANDSHAKE && name != HANDSHAKE_NONE).then(|| {
-        let class = type_of(wire, &name).to_string();
-        (name, class)
-    })
 }
 
 /// Import the class the wire entry `name` maps to: into `runtime` (the runtime
@@ -1154,19 +1191,6 @@ fn external_imports(external: &BTreeMap<&str, Vec<&str>>, binding: impl Fn(&str)
         s.push('\n');
     }
     s
-}
-
-/// The text of a scalar `@key = value` annotation (a
-/// `FrozenUnit::Property`).
-///
-/// The frozen value is typed now, so this renders it back to text for the
-/// callers that only interpolate it. A caller that cares *which kind* of
-/// value it got should match `ConfigValue` instead.
-fn annotation<'a>(parameters: &'a [FrozenUnit], key: &str) -> Option<Cow<'a, str>> {
-    parameters.iter().find_map(|p| match p {
-        FrozenUnit::Property { name, value } if name == key => value.as_text(),
-        _ => None,
-    })
 }
 
 // ── the package's connection ───────────────────────────────────────────────
@@ -1216,7 +1240,7 @@ fn constants_of(units: &[FrozenUnit], req: &GenerateRequest) -> Constants {
     let mut constants = Constants::default();
     for unit in units {
         if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = unit {
-            constants.format |= !writes_json(parameters, &req.wire);
+            constants.format |= uses_format(parameters, &req.wire);
             constants.connection_hash |=
                 connections::on_connection_among(&req.schemas, req.packages(), &req.wire, parameters);
         }
@@ -1301,28 +1325,29 @@ fn package_module(
 ) -> Option<String> {
     let package = &connection.package;
     let (server, client) = (&connection.server, &connection.client);
-    let jsonrpc = package.envelope == ENVELOPE_JSONRPC;
-    let call3 = package.envelope == comline_codegen::facts::ENVELOPE_CALL3;
-    let unverified = package.handshake == HANDSHAKE_NONE;
-    let handshake2 = package.handshake == comline_codegen::facts::HANDSHAKE_2;
+    // `generate_typescript` has made sure it resolves.
+    let opening = Opening::of_connection(req, package).ok()?;
+    let unverified = opening.handshake.is_none();
+    let per_protocol = opening.per_protocol;
     // Each schema the module reaches, under a name of its own.
     let module = |namespace: &str| format!("ns_{}", namespace.replace(['/', ':', '-', '.'], "_"));
 
     let wire = &req.wire;
     let mut values = vec!["Connection"];
     let mut external: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    // An envelope that writes JSON carries it whatever the package's format is.
-    let json = comline_codegen::wire::writes_json(wire, &package.envelope);
+    // One that writes a grammar of its own encodes with a format writing it.
+    let own_format = opening.grammar.is_some();
     let connection_codec =
-        if json { format!("new {}()", type_of(wire, FORMAT_JSON)) } else { "Format".to_string() };
-    if json {
-        import_class(wire, FORMAT_JSON, &mut values, &mut external);
+        if own_format { format!("new {}()", opening.format.mapping.type_path) } else { "Format".to_string() };
+    if own_format {
+        import_class(wire, opening.format.name, &mut values, &mut external);
     }
-    if jsonrpc {
-        values.push("JsonRpcConnectionEnvelope");
-    }
-    if call3 {
-        import_class(wire, &package.envelope, &mut values, &mut external);
+    let envelope_class = connection_envelope(opening.envelope);
+    match envelope_class {
+        // The runtime's second class for JSON-RPC, which no mapping names.
+        Some(class) if class != opening.envelope.mapping.type_path => values.push(class),
+        Some(_) => import_class(wire, opening.envelope.name, &mut values, &mut external),
+        None => {}
     }
     // The format's class, unless the shared module holds the constant.
     if facts.wire.is_none() {
@@ -1331,14 +1356,14 @@ fn package_module(
     if unverified {
         values.push("NoHandshake");
     }
-    // A handshake that's neither `comline.handshake@1` nor `none` is passed in; those
-    // two keep the arguments they always had.
-    let custom = (package.handshake != IMPLICIT_HANDSHAKE && !unverified && !handshake2)
-        .then(|| type_of(wire, &package.handshake));
-    if custom.is_some() || handshake2 {
-        import_class(wire, &package.handshake, &mut values, &mut external);
+    // A handshake the runtime doesn't default to is passed in, built from the
+    // package's facts if it compares per protocol.
+    let passed = opening.handshake.filter(|h| per_protocol || !is_runtime_class(*h, RUNTIME_HANDSHAKE));
+    if let Some(handshake) = passed {
+        import_class(wire, handshake.name, &mut values, &mut external);
     }
-    if handshake2 {
+    let custom = passed.filter(|_| !per_protocol).map(|h| h.mapping.type_path.as_str());
+    if per_protocol {
         values.push("Negotiated");
         values.push("buildHello");
         values.push("providedEntries");
@@ -1346,7 +1371,7 @@ fn package_module(
     }
     // What `hello_parts` has vouched for: every protocol the package's `Services`
     // provide has its entry, from which each end's Hello is built.
-    let parts = if handshake2 { Some(comline_codegen::facts::hello_parts(req, package).ok()?) } else { None };
+    let parts = if per_protocol { Some(comline_codegen::facts::hello_parts(req, package).ok()?) } else { None };
     let mut s = format!("{header}\n{}\nimport {{\n", entry_doc(&connection_entry(req, connection, Spelling::Beside), false));
     for v in &values {
         s.push_str(&format!("    {v},\n"));
@@ -1354,7 +1379,7 @@ fn package_module(
     if facts.wire.is_none() {
         s.push_str("    type Codec,\n");
     }
-    if handshake2 {
+    if per_protocol {
         s.push_str("    type Peer,\n    type ProtocolEntry,\n");
     }
     s.push_str("    type Transport,\n} from \"@comline/runtime\";\n");
@@ -1372,7 +1397,7 @@ fn package_module(
     }
     if facts.wire.is_some() {
         // Defined once for every file of the package, and still found here.
-        let used = if json { "CONNECTION_IR_HASH" } else { "CONNECTION_IR_HASH, Format" };
+        let used = if own_format { "CONNECTION_IR_HASH" } else { "CONNECTION_IR_HASH, Format" };
         s.push_str(&format!(
             "import {{ {used} }} from \"{}\";\n\n\
              /** The package's wire format and the digest of every schema in it, which every file of the package shares. */\n\
@@ -1398,7 +1423,7 @@ fn package_module(
         if provided.is_empty() {
             return Some(false);
         }
-        let hello = if handshake2 {
+        let hello = if per_protocol {
             format!(
                 " * The Hello lists the ones given, and the protocols the {other} provides, which this side calls.\n",
                 other = if ty == "Services" { "dialling side" } else { "accepting side" }
@@ -1417,7 +1442,7 @@ fn package_module(
         if let Some(parts) = &parts {
             s.push_str(&hello_table(table, ty, who, provided, parts)?);
         }
-        let refused = if handshake2 {
+        let refused = if per_protocol {
             "\n * Except any the handshake didn't accept (one the peer refused): its calls can't come, so it's skipped."
         } else {
             ""
@@ -1434,7 +1459,7 @@ fn package_module(
             // calls would never come, and that is not a reason to fail the connection.
             let (ns, name) = (module(&p.namespace), &p.name);
             let accepted =
-                if handshake2 { format!(" && accepts(conn, {ns}.{name}Dispatcher.PROTOCOL)") } else { String::new() };
+                if per_protocol { format!(" && accepts(conn, {ns}.{name}Dispatcher.PROTOCOL)") } else { String::new() };
             s.push_str(&format!(
                 "    if (services.{field} !== undefined{accepted}) new {ns}.{name}Dispatcher(services.{field}).provideOn(conn);\n",
                 field = camel(&p.field)
@@ -1446,26 +1471,21 @@ fn package_module(
     let has_server = side("Services", "provideServices", "SERVICES_HELLO", server, "the accepting side")?;
     let has_client = side("ClientServices", "provideClientServices", "CLIENT_SERVICES_HELLO", client, "the dialling side")?;
 
-    let call3_envelope = format!(", new {}()", type_of(wire, &package.envelope));
-    let envelope_arg = if jsonrpc {
-        ", new JsonRpcConnectionEnvelope()"
-    } else if call3 {
-        call3_envelope.as_str()
-    } else if unverified || custom.is_some() || handshake2 {
-        ", undefined"
-    } else {
-        ""
+    let envelope_arg = match envelope_class {
+        Some(class) => format!(", new {class}()"),
+        None if unverified || custom.is_some() || per_protocol => ", undefined".to_string(),
+        None => String::new(),
     };
     let handshake_arg = match custom {
         Some(class) => format!(", new {class}()"),
         None if unverified => ", new NoHandshake()".to_string(),
-        None if handshake2 => ", agreed".to_string(),
+        None if per_protocol => ", agreed".to_string(),
         None => String::new(),
     };
     let open = |side: &str| {
         let open =
             format!("await Connection.{side}(transport, {connection_codec}, CONNECTION_IR_HASH{envelope_arg}{handshake_arg})");
-        if handshake2 {
+        if per_protocol {
             // What the handshake agreed goes with the connection, where
             // senders check each call against it.
             format!("{open};\n    conn.extensions.set(agreed.negotiated!)")
@@ -1480,7 +1500,7 @@ fn package_module(
         let called = if called { format!("Object.values({called_table})") } else { "[]".to_string() };
         format!("    const agreed = handshake({provided}, {called});\n")
     };
-    let (accept_opening, connect_opening) = if handshake2 {
+    let (accept_opening, connect_opening) = if per_protocol {
         (
             hello(has_server, "SERVICES_HELLO", has_client, "CLIENT_SERVICES_HELLO"),
             hello(has_client, "CLIENT_SERVICES_HELLO", has_server, "SERVICES_HELLO"),
@@ -1827,13 +1847,6 @@ struct FnInfo {
     throws: Vec<(u16, String)>,
 }
 
-/// `@handshake = "none"` (or the package default, which core has already
-/// written into the protocol): connect and serve pass the runtime's
-/// `NoHandshake`.
-fn no_handshake(parameters: &[FrozenUnit]) -> bool {
-    annotation(parameters, "handshake").as_deref() == Some(HANDSHAKE_NONE)
-}
-
 /// A doc comment naming what an `@unverified` protocol gives up, and why,
 /// for its dispatcher and client. Empty for one that gives nothing up.
 ///
@@ -2019,7 +2032,7 @@ fn protocol(
     ));
 
     let doc = unverified_doc(parameters);
-    let (handshake_arg, handshake_note) = if no_handshake(parameters) {
+    let (handshake_arg, handshake_note) = if envelope.no_handshake {
         (format!(", new {no_handshake_t}()"), "        // No handshake: `@handshake = \"none\"`.\n")
     } else if let Some((_, class)) = &envelope.handshake {
         (format!(", new {class}()"), "")
@@ -2148,24 +2161,19 @@ fn protocol(
         \x20   }}\n",
     ));
     if number.is_some() {
-        let open = match (envelope.jsonrpc, no_handshake(parameters), &envelope.handshake) {
-            (false, false, Some((_, class))) => {
-                format!("`Connection.accept(transport, Format, CONNECTION_IR_HASH, undefined, new {class}())`")
-            }
-            (true, false, Some((_, class))) => format!(
-                "`Connection.accept(transport, new JsonCodec(), CONNECTION_IR_HASH, new JsonRpcConnectionEnvelope(), new {class}())`"
-            ),
-            (false, true, _) => {
-                "`Connection.accept(transport, Format, CONNECTION_IR_HASH, envelope, new NoHandshake())`".to_string()
-            }
-            (false, false, None) => "`Connection.accept(transport, Format, CONNECTION_IR_HASH)`".to_string(),
-            (true, true, _) => {
-                "`Connection.accept(transport, new JsonCodec(), CONNECTION_IR_HASH, new JsonRpcConnectionEnvelope(), new NoHandshake())`".to_string()
-            }
-            (true, false, None) => {
-                "`Connection.accept(transport, new JsonCodec(), CONNECTION_IR_HASH, new JsonRpcConnectionEnvelope())`".to_string()
-            }
+        let handshake = match &envelope.handshake {
+            _ if envelope.no_handshake => Some("NoHandshake"),
+            Some((_, class)) => Some(class.as_str()),
+            None => None,
         };
+        let mut args = vec!["transport".to_string(), envelope.codec.clone(), "CONNECTION_IR_HASH".to_string()];
+        match &envelope.connection {
+            Some(class) => args.push(format!("new {class}()")),
+            None if handshake.is_some() => args.push("undefined".to_string()),
+            None => {}
+        }
+        args.extend(handshake.map(|class| format!("new {class}()")));
+        let open = format!("`Connection.accept({})`", args.join(", "));
         // The side that provides it opens: a client-provided protocol dials.
         let open = if connections::Provider::of(parameters) == connections::Provider::Client {
             open.replace("Connection.accept", "Connection.connect")
@@ -2173,7 +2181,9 @@ fn protocol(
             open
         };
         let open = if addressing.as_ref().is_some_and(|a| a.checks.is_some()) {
-            "the package's `accept` / `connect`, which run `comline.handshake@2` with this package's facts".to_string()
+            // Only a handshake that compares per protocol has checks.
+            let handshake = envelope.handshake.as_ref().map_or("its handshake", |(name, _)| name.as_str());
+            format!("the package's `accept` / `connect`, which run `{handshake}` with this package's facts")
         } else {
             match &wire {
                 // `Format` and `CONNECTION_IR_HASH` aren't defined in this file.
