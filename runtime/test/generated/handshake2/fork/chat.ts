@@ -16,7 +16,22 @@ import {
 
 /** Canonical digest of the frozen IR this file was generated from — the
 *  two ends of a connection must agree on it. */
-export const IR_HASH = 0x2f7cc1d6ab36d89dn;
+export const IR_HASH = 0x137dddddc074d05dn;
+
+export interface Banned {
+}
+
+export const BannedLayout: Layout = { struct: [] };
+
+export class BannedError extends Error {
+    static readonly ordinal = 0;
+    readonly data: Banned;
+    constructor(data: Banned) {
+        super("Banned");
+        this.data = data;
+        this.name = "BannedError";
+    }
+}
 
 export interface ChatHelloParams {
     name: string;
@@ -41,6 +56,7 @@ export const ChatKickParamsLayout: Layout = { struct: [["name", "string"]] };
 
 export interface Chat {
     hello(peer: Peer, params: ChatHelloParams): Promise<number>;
+    /** @throws {BannedError} */
     shout(peer: Peer, params: ChatShoutParams): Promise<number>;
     kick(peer: Peer, params: ChatKickParams): Promise<number>;
 }
@@ -84,7 +100,8 @@ export class ChatDispatcher implements Dispatch {
                 try {
                     const p = codec.decode<ChatShoutParams>(params, ChatShoutParamsLayout);
                     reply.ok(codec.encode((await this.impl.shout(peer, p)) ?? null, "u32"));
-                } catch {
+                } catch (e) {
+                    if (e instanceof BannedError) { reply.err(BannedError.ordinal, codec.encode(e.data, BannedLayout)); return; }
                     reply.fault();
                 }
                 return;
@@ -133,7 +150,12 @@ export class ChatSender {
         const env = await this.peer.call(ChatSender.PROTOCOL, { id: 1, name: "shout" }, params, { layout: ChatShoutParamsLayout });
         if ("ok" in env) return this.peer.codec.decode<number>(env.ok, "u32");
         if ("fault" in env) throw RuntimeError.provider();
-        throw RuntimeError.remote(env.err.id);
+        switch (env.err.id) {
+            case BannedError.ordinal:
+                throw new BannedError(this.peer.codec.decode<Banned>(env.err.body, BannedLayout));
+            default:
+                throw RuntimeError.remote(env.err.id);
+        }
     }
 
     async kick(params: ChatKickParams): Promise<number> {

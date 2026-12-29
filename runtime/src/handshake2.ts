@@ -6,7 +6,7 @@
  * `comline.handshake@2`: the handshake that checks compatibility by what each version's
  * history records (the package id, each protocol's wire number, line and
  * shape hash, each function's wire number, what each of those numbers stands
- * for, the wire entries' parameter hashes),
+ * for, what the functions' calls gained since, the wire entries' parameter hashes),
  * matching `comline_runtime::handshake2`. It runs on the Comline core: the
  * messages and every decision are the core's, so both runtimes agree byte
  * for byte.
@@ -105,8 +105,8 @@ export class Negotiated {
 
   /**
    * Throws `RuntimeError("unavailable")`, naming `path` and `name`, unless
-   * this end may call `fn` of `protocol`: the peer lacks the function, or the
-   * protocol was refused.
+   * this end may call `fn` of `protocol`: the peer lacks the function as this
+   * end has it, or the protocol was refused.
    */
   checkCall(protocol: number, fn: number, path: string, name: string): void {
     const state = this.protocols.get(protocol);
@@ -133,7 +133,10 @@ export function checkCall(peer: Peer, protocol: number, fn: number, path: string
  * number, the release it last broke at, its shape hash and its function
  * numbers, ascending. Each number comes with 4 bytes that say what it stands
  * for: where the two ends' differ, it's two different protocols or functions
- * to the handshake. It carries no direction: an end lists a protocol it
+ * to the handshake. After the functions come the enum variants and errors
+ * their calls gained since they were released, identified the same way: where
+ * two ends gave one number to different ones, each lacks the functions whose
+ * calls carry it. The entry carries no direction: an end lists a protocol it
  * provides and one it calls the same way, and which is which is for the
  * generated code, which knows `@provider`. A generator emits one per protocol.
  */

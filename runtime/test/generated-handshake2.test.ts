@@ -1,8 +1,9 @@
 // Exercises `comline.call@3` and `comline.handshake@2` as generated: four packages from
 // `generated/handshake2/`, written by `comline-codegen-typescript`'s
 // `generated_handshake2_matches_the_runtime_test_fixture` test. `new` (0.2.0)
-// reorders `old`'s (0.1.0) functions and adds one; `fork` adds another one,
-// under the same number; `alien` is `old`'s schema under another package id.
+// reorders `old`'s (0.1.0) functions and adds one, and an error `shout` can end
+// with; `fork` adds another function and another error, under the same numbers;
+// `alien` is `old`'s schema under another package id.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -42,7 +43,7 @@ test("a newer client calls an older server by number, and degrades", async () =>
   await assert.rejects(chat.whisper({ text: "psst" }), (e: unknown) => {
     assert.ok(e instanceof RuntimeError && e.is("unavailable"));
     assert.deepEqual(e.unavailable, { protocol: "chat::Chat", function: "whisper" });
-    assert.equal(e.message, "`chat::Chat.whisper` wasn't called: the peer lacks it");
+    assert.equal(e.message, "`chat::Chat.whisper` wasn't called: the peer lacks it as this end has it");
     return true;
   });
   assert.deepEqual(neu.warnings(conn), []);
@@ -52,7 +53,7 @@ test("a newer client calls an older server by number, and degrades", async () =>
   await served;
 });
 
-test("a call never reaches another function with its number", async () => {
+test("a call is not made where its numbers are other things", async () => {
   const [dialler, acceptor] = duplex();
   const kicked: string[] = [];
   const served = fork.serve(acceptor, {
@@ -66,13 +67,16 @@ test("a call never reaches another function with its number", async () => {
   });
   const conn = await neu.connect(dialler);
 
-  // Number 2 is `whisper` here and `kick` there.
+  // Number 2 is `whisper` here and `kick` there, and the error 0 that `shout`
+  // can end with is `Hoarse` here and `Banned` there.
   const chat = new ChatSender(conn);
-  await assert.rejects(chat.whisper({ text: "psst" }), (e: unknown) => {
+  const lacked = (name: string) => (e: unknown) => {
     assert.ok(e instanceof RuntimeError && e.is("unavailable"));
-    assert.deepEqual(e.unavailable, { protocol: "chat::Chat", function: "whisper" });
+    assert.deepEqual(e.unavailable, { protocol: "chat::Chat", function: name });
     return true;
-  });
+  };
+  await assert.rejects(chat.whisper({ text: "psst" }), lacked("whisper"));
+  await assert.rejects(chat.shout({ text: "hey" }), lacked("shout"));
   assert.equal(await chat.hello({ name: "ana" }), 3);
   assert.deepEqual(kicked, []);
 

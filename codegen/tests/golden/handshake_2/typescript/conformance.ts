@@ -16,7 +16,22 @@ import {
 
 /** Canonical digest of the frozen IR this file was generated from — the
 *  two ends of a connection must agree on it. */
-export const IR_HASH = 0x9328a48fb76a93dfn;
+export const IR_HASH = 0xc2b8607d677d10a8n;
+
+export interface Away {
+}
+
+export const AwayLayout: Layout = { struct: [] };
+
+export class AwayError extends Error {
+    static readonly ordinal = 0;
+    readonly data: Away;
+    constructor(data: Away) {
+        super("Away");
+        this.data = data;
+        this.name = "AwayError";
+    }
+}
 
 export interface ChatSendParams {
     text: number;
@@ -26,6 +41,7 @@ export interface ChatSendParams {
 export const ChatSendParamsLayout: Layout = { struct: [["text", "u32"]] };
 
 export interface Chat {
+    /** @throws {AwayError} */
     send(peer: Peer, params: ChatSendParams): Promise<number>;
     leave(peer: Peer): Promise<void>;
 }
@@ -60,7 +76,8 @@ export class ChatDispatcher implements Dispatch {
                 try {
                     const p = codec.decode<ChatSendParams>(params, ChatSendParamsLayout);
                     reply.ok(codec.encode((await this.impl.send(peer, p)) ?? null, "u32"));
-                } catch {
+                } catch (e) {
+                    if (e instanceof AwayError) { reply.err(AwayError.ordinal, codec.encode(e.data, AwayLayout)); return; }
                     reply.fault();
                 }
                 return;
@@ -100,7 +117,12 @@ export class ChatSender {
         const env = await this.peer.call(ChatSender.PROTOCOL, { id: 1, name: "send" }, params, { layout: ChatSendParamsLayout });
         if ("ok" in env) return this.peer.codec.decode<number>(env.ok, "u32");
         if ("fault" in env) throw RuntimeError.provider();
-        throw RuntimeError.remote(env.err.id);
+        switch (env.err.id) {
+            case AwayError.ordinal:
+                throw new AwayError(this.peer.codec.decode<Away>(env.err.body, AwayLayout));
+            default:
+                throw RuntimeError.remote(env.err.id);
+        }
     }
 
     async leave(): Promise<void> {
