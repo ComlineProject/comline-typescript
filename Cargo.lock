@@ -154,7 +154,7 @@ source = "git+https://github.com/ComlineProject/specification?rev=a9f9485169d90e
 [[package]]
 name = "comline-codegen"
 version = "0.1.0"
-source = "git+https://github.com/ComlineProject/generation?rev=d2361239a42f2a85364b1e8cbae5d82ea35683c1#d2361239a42f2a85364b1e8cbae5d82ea35683c1"
+source = "git+https://github.com/ComlineProject/generation?rev=4bc0298b59c371e19821cbe8f8e57d58334247c3#4bc0298b59c371e19821cbe8f8e57d58334247c3"
 dependencies = [
  "blake3",
  "comline-core",
@@ -181,7 +181,7 @@ dependencies = [
 [[package]]
 name = "comline-conformance"
 version = "0.1.0"
-source = "git+https://github.com/ComlineProject/generation?rev=d2361239a42f2a85364b1e8cbae5d82ea35683c1#d2361239a42f2a85364b1e8cbae5d82ea35683c1"
+source = "git+https://github.com/ComlineProject/generation?rev=4bc0298b59c371e19821cbe8f8e57d58334247c3#4bc0298b59c371e19821cbe8f8e57d58334247c3"
 dependencies = [
  "comline-codegen",
  "comline-core",
@@ -192,7 +192,7 @@ dependencies = [
 [[package]]
 name = "comline-core"
 version = "0.1.0"
-source = "git+https://github.com/ComlineProject/core?rev=08c861a8a60e1743f5b2910970d7f3abe41b4170#08c861a8a60e1743f5b2910970d7f3abe41b4170"
+source = "git+https://github.com/ComlineProject/core?rev=f4b67fe108708c1d91d2ea0c41b540f38c684cd2#f4b67fe108708c1d91d2ea0c41b540f38c684cd2"
 dependencies = [
  "ariadne",
  "blake3",
@@ -216,12 +216,12 @@ dependencies = [
 [[package]]
 name = "comline-core-stdlib"
 version = "0.1.0"
-source = "git+https://github.com/ComlineProject/core?rev=08c861a8a60e1743f5b2910970d7f3abe41b4170#08c861a8a60e1743f5b2910970d7f3abe41b4170"
+source = "git+https://github.com/ComlineProject/core?rev=f4b67fe108708c1d91d2ea0c41b540f38c684cd2#f4b67fe108708c1d91d2ea0c41b540f38c684cd2"
 
 [[package]]
 name = "comline-ir-formats"
 version = "0.0.0"
-source = "git+https://github.com/ComlineProject/core?rev=08c861a8a60e1743f5b2910970d7f3abe41b4170#08c861a8a60e1743f5b2910970d7f3abe41b4170"
+source = "git+https://github.com/ComlineProject/core?rev=f4b67fe108708c1d91d2ea0c41b540f38c684cd2#f4b67fe108708c1d91d2ea0c41b540f38c684cd2"
 dependencies = [
  "ciborium",
  "serde",
