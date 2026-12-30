@@ -1,12 +1,12 @@
 {
   "format": 1,
-  "commit": "c086dfdfe150da6283830dcde307e745ba0b2de3",
+  "commit": "153bf03799a7fb0697c4f66b7529012bddaf18c4",
   "toolchain": "node 22.23.5 test coverage",
-  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/52662873727",
+  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/52662896568",
   "tool": "node 22.23.5 test coverage",
   "totals": {
     "lines": {
-      "covered": 3368,
+      "covered": 3367,
       "total": 3410
     },
     "functions": {
@@ -14,8 +14,8 @@
       "total": 295
     },
     "branches": {
-      "covered": 1173,
-      "total": 1240
+      "covered": 1180,
+      "total": 1247
     }
   },
   "units": {
@@ -43,13 +43,13 @@
         "total": 43
       },
       "branches": {
-        "covered": 215,
-        "total": 221
+        "covered": 217,
+        "total": 223
       }
     },
     "src": {
       "lines": {
-        "covered": 2481,
+        "covered": 2480,
         "total": 2516
       },
       "functions": {
@@ -57,8 +57,8 @@
         "total": 218
       },
       "branches": {
-        "covered": 869,
-        "total": 921
+        "covered": 874,
+        "total": 926
       }
     }
   }

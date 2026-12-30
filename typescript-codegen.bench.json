@@ -2,7 +2,7 @@
   "benches": {
     "generate/corpus/bounds": {
       "instructions": {
-        "value": 606811
+        "value": 606867
       }
     },
     "generate/corpus/chars": {
@@ -22,7 +22,7 @@
     },
     "generate/corpus/connections_default": {
       "instructions": {
-        "value": 1348756
+        "value": 1348753
       }
     },
     "generate/corpus/connections_jsonrpc": {
@@ -32,7 +32,7 @@
     },
     "generate/corpus/connections_subset": {
       "instructions": {
-        "value": 2093111
+        "value": 2093042
       }
     },
     "generate/corpus/constant": {
@@ -47,17 +47,17 @@
     },
     "generate/corpus/dependency_and_own_protocols": {
       "instructions": {
-        "value": 1345381
+        "value": 1345391
       }
     },
     "generate/corpus/dependency_imports": {
       "instructions": {
-        "value": 729806
+        "value": 729876
       }
     },
     "generate/corpus/dependency_protocol": {
       "instructions": {
-        "value": 796762
+        "value": 796761
       }
     },
     "generate/corpus/enum_basic": {
@@ -77,7 +77,7 @@
     },
     "generate/corpus/error_shapes": {
       "instructions": {
-        "value": 1017808
+        "value": 1017836
       }
     },
     "generate/corpus/external_std": {
@@ -112,12 +112,12 @@
     },
     "generate/corpus/large_fixed_arrays_nested": {
       "instructions": {
-        "value": 497068
+        "value": 497047
       }
     },
     "generate/corpus/lockstep": {
       "instructions": {
-        "value": 737768
+        "value": 737800
       }
     },
     "generate/corpus/nested_namespace": {
@@ -127,7 +127,7 @@
     },
     "generate/corpus/nested_protocol": {
       "instructions": {
-        "value": 1040356
+        "value": 1040405
       }
     },
     "generate/corpus/optional_and_arrays": {
@@ -137,7 +137,7 @@
     },
     "generate/corpus/primitives": {
       "instructions": {
-        "value": 526681
+        "value": 526684
       }
     },
     "generate/corpus/protocol": {
@@ -171,8 +171,8 @@
       }
     }
   },
-  "commit": "c086dfdfe150da6283830dcde307e745ba0b2de3",
+  "commit": "153bf03799a7fb0697c4f66b7529012bddaf18c4",
   "format": 2,
-  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/52662873727",
+  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/52662896568",
   "toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
 }
