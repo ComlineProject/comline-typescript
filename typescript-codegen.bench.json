@@ -2,7 +2,7 @@
   "benches": {
     "generate/corpus/bounds": {
       "instructions": {
-        "value": 606853
+        "value": 606811
       }
     },
     "generate/corpus/chars": {
@@ -22,7 +22,7 @@
     },
     "generate/corpus/connections_default": {
       "instructions": {
-        "value": 1348761
+        "value": 1348756
       }
     },
     "generate/corpus/connections_jsonrpc": {
@@ -32,7 +32,7 @@
     },
     "generate/corpus/connections_subset": {
       "instructions": {
-        "value": 2093014
+        "value": 2093111
       }
     },
     "generate/corpus/constant": {
@@ -47,17 +47,17 @@
     },
     "generate/corpus/dependency_and_own_protocols": {
       "instructions": {
-        "value": 1345382
+        "value": 1345381
       }
     },
     "generate/corpus/dependency_imports": {
       "instructions": {
-        "value": 729794
+        "value": 729806
       }
     },
     "generate/corpus/dependency_protocol": {
       "instructions": {
-        "value": 796761
+        "value": 796762
       }
     },
     "generate/corpus/enum_basic": {
@@ -77,12 +77,12 @@
     },
     "generate/corpus/error_shapes": {
       "instructions": {
-        "value": 1017780
+        "value": 1017808
       }
     },
     "generate/corpus/external_std": {
       "instructions": {
-        "value": 578978
+        "value": 579018
       }
     },
     "generate/corpus/format_json": {
@@ -171,8 +171,8 @@
       }
     }
   },
-  "commit": "fdec6feea2267957ace0007fa056c234fa4f6774",
+  "commit": "c086dfdfe150da6283830dcde307e745ba0b2de3",
   "format": 2,
-  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/52641401670",
+  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/52662873727",
   "toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
 }
