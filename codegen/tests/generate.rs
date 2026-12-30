@@ -605,7 +605,7 @@ fn a_third_party_handshake_is_imported_and_run() {
     assert!(hello.contains(".serve(transport, IR_HASH, new HelloHandshake());"), "{hello}");
     assert!(connection.contains("import { HelloHandshake } from \"acme-wire\";\n"), "{connection}");
     assert!(
-        connection.contains("await Connection.accept(transport, Format, CONNECTION_IR_HASH, undefined, new HelloHandshake())"),
+        connection.contains("await Connection.accept(transport, Format, CONNECTION_IR_HASH, undefined, new HelloHandshake(), (conn) => {"),
         "{connection}"
     );
     for (name, generated) in [("hello.ts", &hello), ("connection.ts", &connection), ("wire.ts", &wire)] {
@@ -681,7 +681,7 @@ fn a_declared_envelope_opens_the_connection() {
     let connection = contents(&files, "connection.ts");
     assert!(connection.contains("import { FramedEnvelope } from \"../acme-wire.js\";\n"), "{connection}");
     for side in ["accept", "connect"] {
-        let open = format!("await Connection.{side}(transport, Format, CONNECTION_IR_HASH, new FramedEnvelope())");
+        let open = format!("await Connection.{side}(transport, Format, CONNECTION_IR_HASH, new FramedEnvelope()");
         assert!(connection.contains(&open), "{connection}");
     }
     for name in ["framed.ts", "connection.ts", "wire.ts"] {
@@ -712,7 +712,7 @@ fn a_declared_json_format_is_used_on_an_envelope_writing_json() {
         ]);
         let connection = contents(&files, "connection.ts");
         let at = connection.find("Connection.accept(").unwrap();
-        connection[at..].split(");").next().unwrap().to_string() + ")"
+        connection[at..].split(", undefined, (conn) =>").next().unwrap().to_string() + ")"
     };
     assert_eq!(
         opens("com.acme.fastjson@1", "jsonrpc@1"),
@@ -1989,7 +1989,9 @@ fn the_package_connection_gets_services_and_serve() {
         "export interface ClientServices {\n    events?: ns_items.Events;\n}",
         "    if (services.inventory !== undefined) new ns_items.InventoryDispatcher(services.inventory).provideOn(conn);",
         "export async function serve(transport: Transport, services: Services): Promise<void> {",
-        "const conn = await Connection.connect(transport, Format, CONNECTION_IR_HASH);",
+        // Provided before the peer's first call is read (comline-typescript#257).
+        "    return await Connection.accept(transport, Format, CONNECTION_IR_HASH, undefined, undefined, (conn) => {\n        provideServices(conn, services);\n    });",
+        "    return await Connection.connect(transport, Format, CONNECTION_IR_HASH, undefined, undefined, (conn) => {\n        provideClientServices(conn, services);\n    });",
     ] {
         assert!(module.contains(expected), "missing `{expected}` in:\n{module}");
     }

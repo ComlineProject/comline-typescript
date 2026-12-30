@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { duplex, type Peer } from "../src/index.js";
-import { Format, connect, serve } from "./generated/services/connection.js";
+import { Format, accept, connect, serve } from "./generated/services/connection.js";
 import { AccountSender, PlayerSender, type Account, type Player } from "./generated/services/game.js";
 import {
   EventsSender,
@@ -16,6 +16,7 @@ import {
   type Inventory,
   type Item,
 } from "./generated/services/items.js";
+import { late } from "./late.js";
 
 const account: Account = {
   async login(_peer: Peer, { name }): Promise<number> {
@@ -61,4 +62,35 @@ test("one connection carries every protocol, over comline.packed@1", async () =>
 
   dialler.close();
   await served;
+});
+
+// Both ends provide before they read, so a call that is already waiting when
+// the handshake ends is answered (comline-typescript#257).
+
+test("a server answers a call that came in with the handshake", async () => {
+  const [dialler, acceptor] = duplex();
+  const served = serve(late(acceptor), { account, player, inventory });
+  const conn = await connect(dialler);
+  assert.equal(await new AccountSender(conn).login({ name: "ana" }), 3);
+  dialler.close();
+  await served;
+});
+
+test("a client answers a call that came in with the handshake", async () => {
+  const [dialler, acceptor] = duplex();
+  const seen: number[] = [];
+  const events: Events = {
+    async changed(_peer: Peer, { count }): Promise<void> {
+      seen.push(count);
+    },
+  };
+  const connecting = connect(late(dialler), { events });
+  const server = await accept(acceptor, { account, player, inventory });
+  await new EventsSender(server).changed({ count: 4 });
+  const conn = await connecting;
+  // The answer to a call after it: by then the event was handled.
+  assert.equal(await new AccountSender(conn).login({ name: "ana" }), 3);
+  assert.deepEqual(seen, [4]);
+  dialler.close();
+  await server.closed;
 });

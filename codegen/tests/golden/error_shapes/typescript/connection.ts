@@ -46,9 +46,10 @@ export function provideServices(conn: Connection, services: Services): void {
 * so the server can call the client through it.
 */
 export async function accept(transport: Transport, services: Services): Promise<Connection> {
-    const conn = await Connection.accept(transport, Format, CONNECTION_IR_HASH);
-    provideServices(conn, services);
-    return conn;
+    // Provided before the peer's first call is read, which can already be waiting.
+    return await Connection.accept(transport, Format, CONNECTION_IR_HASH, undefined, undefined, (conn) => {
+        provideServices(conn, services);
+    });
 }
 
 /** {@link accept}, then serve every call until the peer leaves. */

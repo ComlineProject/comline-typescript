@@ -100,38 +100,56 @@ export class Connection implements Peer {
     return new Connection(transport, codec, envelope, currentCore());
   }
 
-  /** Dial: run `handshake`'s consumer side (`comline.handshake@1` unless given). */
+  /**
+   * Dial: run `handshake`'s consumer side (`comline.handshake@1` unless given).
+   * `prepare` is as for {@link Connection.accept}.
+   */
   static async connect(
     transport: Transport,
     codec: Codec,
     irHash: bigint,
     envelope: ConnectionEnvelope = new Call2Envelope(),
     handshake: Handshake = new Handshake1(),
+    prepare?: (conn: Connection) => void,
   ): Promise<Connection> {
     const core = await coreFor(envelope);
     await handshake.initiate(transport, { irHash, wireFormat: codec.name, envelope: envelope.name });
     const conn = new Connection(transport, codec, envelope, core);
     conn.agreed = handshake.agreed?.();
+    // The read loop has started, but handles nothing before this returns.
+    prepare?.(conn);
     return conn;
   }
 
-  /** Answer: run `handshake`'s provider side (`comline.handshake@1` unless given). */
+  /**
+   * Answer: run `handshake`'s provider side (`comline.handshake@1` unless given).
+   *
+   * `prepare` runs before the peer's first request is handled: what this end
+   * provides is registered there ({@link provide}). A request can have arrived
+   * by the time the returned promise resolves, and one for a protocol that
+   * isn't provided yet is answered with a fault.
+   */
   static async accept(
     transport: Transport,
     codec: Codec,
     irHash: bigint,
     envelope: ConnectionEnvelope = new Call2Envelope(),
     handshake: Handshake = new Handshake1(),
+    prepare?: (conn: Connection) => void,
   ): Promise<Connection> {
     const core = await coreFor(envelope);
     await handshake.respond(transport, { irHash, wireFormat: codec.name, envelope: envelope.name });
     const conn = new Connection(transport, codec, envelope, core);
     conn.agreed = handshake.agreed?.();
+    // The read loop has started, but handles nothing before this returns.
+    prepare?.(conn);
     return conn;
   }
 
   /**
    * Provide `protocol` on this connection: the peer's requests to it go to `dispatcher`.
+   * Done in the `prepare` of {@link Connection.accept} or {@link Connection.connect},
+   * it's there for the peer's first request.
    *
    * On a connection whose handshake ran `comline.handshake@2`, a protocol the handshake
    * didn't accept is refused with `RuntimeError("unavailable")`, and nothing is
