@@ -16,6 +16,7 @@ import * as neu from "./generated/handshake2/new/connection.js";
 import { ChatSender } from "./generated/handshake2/new/chat.js";
 import * as old from "./generated/handshake2/old/connection.js";
 import type { Chat as OldChat } from "./generated/handshake2/old/chat.js";
+import { late } from "./late.js";
 
 const oldChat: OldChat = {
   async hello(_peer: Peer, { name }): Promise<number> {
@@ -103,4 +104,13 @@ test("another package is refused at both ends", async () => {
   };
   await assert.rejects(neu.connect(dialler), refused);
   await assert.rejects(served, refused);
+});
+
+test("a server answers a call that came in with the handshake", async () => {
+  const [dialler, acceptor] = duplex();
+  const served = old.serve(late(acceptor), { chat: oldChat });
+  const conn = await neu.connect(dialler);
+  assert.equal(await new ChatSender(conn).hello({ name: "ana" }), 3);
+  dialler.close();
+  await served;
 });

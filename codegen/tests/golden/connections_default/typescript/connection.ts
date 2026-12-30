@@ -155,10 +155,11 @@ export function provideClientServices(conn: Connection, services: ClientServices
 */
 export async function accept(transport: Transport, services: Services): Promise<Connection> {
     const agreed = handshake(providedEntries(SERVICES_HELLO, services), Object.values(CLIENT_SERVICES_HELLO));
-    const conn = await Connection.accept(transport, Format, CONNECTION_IR_HASH, new Call3Envelope(), agreed);
-    conn.extensions.set(agreed.negotiated!);
-    provideServices(conn, services);
-    return conn;
+    // Provided before the peer's first call is read, which can already be waiting.
+    return await Connection.accept(transport, Format, CONNECTION_IR_HASH, new Call3Envelope(), agreed, (conn) => {
+        conn.extensions.set(agreed.negotiated!);
+        provideServices(conn, services);
+    });
 }
 
 /** {@link accept}, then serve every call until the peer leaves. */
@@ -173,8 +174,9 @@ export async function serve(transport: Transport, services: Services): Promise<v
 */
 export async function connect(transport: Transport, services: ClientServices = {}): Promise<Connection> {
     const agreed = handshake(providedEntries(CLIENT_SERVICES_HELLO, services), Object.values(SERVICES_HELLO));
-    const conn = await Connection.connect(transport, Format, CONNECTION_IR_HASH, new Call3Envelope(), agreed);
-    conn.extensions.set(agreed.negotiated!);
-    provideClientServices(conn, services);
-    return conn;
+    // Provided before the peer's first call is read, which can already be waiting.
+    return await Connection.connect(transport, Format, CONNECTION_IR_HASH, new Call3Envelope(), agreed, (conn) => {
+        conn.extensions.set(agreed.negotiated!);
+        provideClientServices(conn, services);
+    });
 }

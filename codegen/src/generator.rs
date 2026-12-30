@@ -1482,16 +1482,31 @@ fn package_module(
         None if per_protocol => ", agreed".to_string(),
         None => String::new(),
     };
-    let open = |side: &str| {
-        let open =
-            format!("await Connection.{side}(transport, {connection_codec}, CONNECTION_IR_HASH{envelope_arg}{handshake_arg})");
-        if per_protocol {
-            // What the handshake agreed goes with the connection, where
-            // senders check each call against it.
-            format!("{open};\n    conn.extensions.set(agreed.negotiated!)")
-        } else {
-            open
-        }
+    // The function that opens a connection, up to its end: `provide` registers
+    // what this end provides, if anything.
+    let open = |side: &str, provide: Option<&str>| {
+        let args = format!("transport, {connection_codec}, CONNECTION_IR_HASH{envelope_arg}{handshake_arg}");
+        // What the handshake agreed goes with the connection, where senders
+        // check each call against it.
+        let agreed = if per_protocol { "conn.extensions.set(agreed.negotiated!);\n" } else { "" };
+        let Some(provide) = provide else {
+            let agreed = if per_protocol { format!("    {agreed}") } else { String::new() };
+            return format!("    const conn = await Connection.{side}({args});\n{agreed}    return conn;\n");
+        };
+        // `prepare` is the sixth parameter, after the envelope and the handshake.
+        let skipped = match (envelope_arg.is_empty(), handshake_arg.is_empty()) {
+            (true, true) => ", undefined, undefined",
+            (false, true) => ", undefined",
+            (_, false) => "",
+        };
+        let agreed = if per_protocol { format!("        {agreed}") } else { String::new() };
+        format!(
+            "    // Provided before the peer's first call is read, which can already be waiting.\n\
+             \x20   return await Connection.{side}({args}{skipped}, (conn) => {{\n\
+             {agreed}\
+             \x20       {provide}(conn, services);\n\
+             \x20   }});\n"
+        )
     };
     // The Hello lists what this end provides, given in `services`, and every
     // protocol of the other side, which it may call.
@@ -1509,15 +1524,15 @@ fn package_module(
         (String::new(), String::new())
     };
     let (server_params, server_provide) = if has_server {
-        ("transport: Transport, services: Services", "    provideServices(conn, services);\n")
+        ("transport: Transport, services: Services", Some("provideServices"))
     } else {
-        ("transport: Transport", "")
+        ("transport: Transport", None)
     };
     // Dialling without providing anything is a subset too, and the usual one.
     let (client_params, client_provide) = if has_client {
-        ("transport: Transport, services: ClientServices = {}", "    provideClientServices(conn, services);\n")
+        ("transport: Transport, services: ClientServices = {}", Some("provideClientServices"))
     } else {
-        ("transport: Transport", "")
+        ("transport: Transport", None)
     };
     let pass = if has_server { "transport, services" } else { "transport" };
     // Only a package whose dialling side provides something takes `services`.
@@ -1541,9 +1556,7 @@ fn package_module(
          */\n\
          export async function accept({server_params}): Promise<Connection> {{\n\
          {accept_opening}\
-         \x20   const conn = {};\n\
-         {server_provide}\
-         \x20   return conn;\n\
+         {}\
          }}\n\n\
          /** {{@link accept}}, then serve every call until the peer leaves. */\n\
          export async function serve({server_params}): Promise<void> {{\n\
@@ -1552,12 +1565,10 @@ fn package_module(
          {dial_doc}\
          export async function connect({client_params}): Promise<Connection> {{\n\
          {connect_opening}\
-         \x20   const conn = {};\n\
-         {client_provide}\
-         \x20   return conn;\n\
+         {}\
          }}\n",
-        open("accept"),
-        open("connect"),
+        open("accept", server_provide),
+        open("connect", client_provide),
     ));
     Some(s)
 }
