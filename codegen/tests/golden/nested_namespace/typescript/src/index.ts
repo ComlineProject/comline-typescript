@@ -6,4 +6,4 @@ export * as top from "./top.js";
 /** How this package was generated: the generator, its API revision and the
  * options that shape its types. A package linking this one checks it, beside
  * each schema's `IR_HASH`. */
-export const GENERATION_FINGERPRINT = 0x7c9b6d5170ab3b7bn;
+export const GENERATION_FINGERPRINT = 0x2ee96a33ed753648n;
