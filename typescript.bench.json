@@ -1,23 +1,23 @@
 {
   "format": 2,
   "runtime": "typescript",
-  "commit": "429664db46306a9fde49fa36a23fb84670bdb0d5",
+  "commit": "fdec6feea2267957ace0007fa056c234fa4f6774",
   "toolchain": "node v22.23.4",
   "benches": {
     "format/encode/small-scalar/json@1": {
       "instructions": {
-        "value": 40838,
-        "spread": 3e-06
+        "value": 40837,
+        "spread": 2e-06
       },
       "instructions-opt": {
         "value": 21610,
-        "spread": 3e-06
+        "spread": 1e-06
       }
     },
     "format/encode/small-scalar/comline.packed@1": {
       "instructions": {
         "value": 26177,
-        "spread": 7e-06
+        "spread": 2e-06
       },
       "instructions-opt": {
         "value": 6567,
@@ -26,38 +26,38 @@
     },
     "format/encode/string-heavy/json@1": {
       "instructions": {
-        "value": 83571,
+        "value": 83569,
         "spread": 2e-06
       },
       "instructions-opt": {
-        "value": 52994,
-        "spread": 1e-06
+        "value": 52995,
+        "spread": 1e-05
       }
     },
     "format/encode/string-heavy/comline.packed@1": {
       "instructions": {
-        "value": 117177,
-        "spread": 1e-06
+        "value": 117179,
+        "spread": 0.0
       },
       "instructions-opt": {
-        "value": 60285,
+        "value": 60288,
         "spread": 1e-06
       }
     },
     "format/encode/nested/json@1": {
       "instructions": {
-        "value": 188416,
+        "value": 188414,
         "spread": 4e-06
       },
       "instructions-opt": {
-        "value": 88309,
-        "spread": 3e-06
+        "value": 88311,
+        "spread": 7e-06
       }
     },
     "format/encode/nested/comline.packed@1": {
       "instructions": {
         "value": 142026,
-        "spread": 3e-06
+        "spread": 2e-06
       },
       "instructions-opt": {
         "value": 42955,
@@ -66,81 +66,81 @@
     },
     "format/encode/large-array/json@1": {
       "instructions": {
-        "value": 30260135,
+        "value": 30260000,
         "spread": 2e-06
       },
       "instructions-opt": {
-        "value": 14758292,
-        "spread": 3e-06
+        "value": 14758139,
+        "spread": 2e-06
       }
     },
     "format/encode/large-array/comline.packed@1": {
       "instructions": {
-        "value": 19205273,
+        "value": 19205357,
         "spread": 1e-06
       },
       "instructions-opt": {
-        "value": 3511233,
-        "spread": 0.0
+        "value": 3510658,
+        "spread": 2e-06
       }
     },
     "format/encode/byte-array/json@1": {
       "instructions": {
-        "value": 135528817,
+        "value": 135528835,
         "spread": 0.0
       },
       "instructions-opt": {
-        "value": 91998765,
-        "spread": 1e-05
+        "value": 91998910,
+        "spread": 0.0
       }
     },
     "format/encode/byte-array/comline.packed@1": {
       "instructions": {
-        "value": 188265336,
+        "value": 188265588,
         "spread": 0.0
       },
       "instructions-opt": {
-        "value": 19688528,
+        "value": 19688702,
         "spread": 0.0
       }
     },
     "format/encode/enum-heavy/json@1": {
       "instructions": {
-        "value": 136501,
-        "spread": 1e-06
+        "value": 136500,
+        "spread": 6e-06
       },
       "instructions-opt": {
-        "value": 61954,
-        "spread": 1e-06
+        "value": 61953,
+        "spread": 2e-06
       }
     },
     "format/encode/enum-heavy/comline.packed@1": {
       "instructions": {
         "value": 113503,
-        "spread": 0.0
+        "spread": 1e-06
       },
       "instructions-opt": {
         "value": 16272,
-        "spread": 6e-06
+        "spread": 7e-06
       }
     },
     "format/decode/small-scalar/json@1": {
       "instructions": {
-        "value": 147826,
+        "value": 147971,
         "spread": 2e-06
       },
       "instructions-opt": {
         "value": 64101,
-        "spread": 1.4e-05
+        "spread": 3e-06
       }
     },
     "format/decode/small-scalar/comline.packed@1": {
       "instructions": {
-        "value": 36370,
+        "value": 36443,
         "spread": 2e-06
       },
       "instructions-opt": {
-        "value": 11508,
+        "value": 11509,
         "spread": 0.0
       }
     },
@@ -150,103 +150,103 @@
         "spread": 2e-06
       },
       "instructions-opt": {
-        "value": 134936,
-        "spread": 2e-06
+        "value": 134937,
+        "spread": 1e-06
       }
     },
     "format/decode/string-heavy/comline.packed@1": {
       "instructions": {
-        "value": 129291,
-        "spread": 1e-06
+        "value": 129289,
+        "spread": 2e-06
       },
       "instructions-opt": {
-        "value": 40323,
+        "value": 40322,
         "spread": 1e-06
       }
     },
     "format/decode/nested/json@1": {
       "instructions": {
-        "value": 666579,
-        "spread": 4e-06
+        "value": 666671,
+        "spread": 1e-06
       },
       "instructions-opt": {
-        "value": 289421,
-        "spread": 3e-06
+        "value": 289418,
+        "spread": 1e-06
       }
     },
     "format/decode/nested/comline.packed@1": {
       "instructions": {
-        "value": 204004,
-        "spread": 1e-06
+        "value": 204002,
+        "spread": 0.0
       },
       "instructions-opt": {
-        "value": 58830,
-        "spread": 2e-06
+        "value": 58829,
+        "spread": 3e-06
       }
     },
     "format/decode/large-array/json@1": {
       "instructions": {
-        "value": 94463744,
-        "spread": 0.0
+        "value": 94521649,
+        "spread": 1e-06
       },
       "instructions-opt": {
-        "value": 38491695,
-        "spread": 1e-06
+        "value": 38492008,
+        "spread": 0.0
       }
     },
     "format/decode/large-array/comline.packed@1": {
       "instructions": {
-        "value": 29230029,
-        "spread": 1e-06
+        "value": 29230803,
+        "spread": 0.0
       },
       "instructions-opt": {
-        "value": 9561976,
-        "spread": 1e-06
+        "value": 9620073,
+        "spread": 6e-06
       }
     },
     "format/decode/byte-array/json@1": {
       "instructions": {
-        "value": 709898655,
+        "value": 709912985,
         "spread": 0.0
       },
       "instructions-opt": {
-        "value": 262487784,
-        "spread": 0.0
+        "value": 262484959,
+        "spread": 3e-06
       }
     },
     "format/decode/byte-array/comline.packed@1": {
       "instructions": {
-        "value": 172166327,
+        "value": 172166364,
         "spread": 0.0
       },
       "instructions-opt": {
-        "value": 19915899,
+        "value": 19915713,
         "spread": 0.0
       }
     },
     "format/decode/enum-heavy/json@1": {
       "instructions": {
-        "value": 407695,
-        "spread": 2e-06
+        "value": 407701,
+        "spread": 4e-06
       },
       "instructions-opt": {
-        "value": 182717,
-        "spread": 4e-06
+        "value": 182715,
+        "spread": 2e-06
       }
     },
     "format/decode/enum-heavy/comline.packed@1": {
       "instructions": {
-        "value": 181130,
-        "spread": 1e-06
+        "value": 181133,
+        "spread": 2e-06
       },
       "instructions-opt": {
-        "value": 29398,
-        "spread": 3e-06
+        "value": 29399,
+        "spread": 2.5e-05
       }
     },
     "envelope/encode/comline.call@1/16": {
       "instructions": {
-        "value": 5469,
+        "value": 5471,
         "spread": 0.0
       },
       "instructions-opt": {
@@ -256,7 +256,7 @@
     },
     "envelope/encode/comline.call@1/256": {
       "instructions": {
-        "value": 8164,
+        "value": 8163,
         "spread": 0.0
       },
       "instructions-opt": {
@@ -266,11 +266,11 @@
     },
     "envelope/encode/comline.call@1/4096": {
       "instructions": {
-        "value": 10426,
+        "value": 10430,
         "spread": 0.0
       },
       "instructions-opt": {
-        "value": 8407,
+        "value": 8402,
         "spread": 0.0
       }
     },
@@ -280,13 +280,13 @@
         "spread": 0.0
       },
       "instructions-opt": {
-        "value": 28395,
+        "value": 28394,
         "spread": 0.0
       }
     },
     "envelope/encode/comline.call@2/16": {
       "instructions": {
-        "value": 8042,
+        "value": 8043,
         "spread": 0.0
       },
       "instructions-opt": {
@@ -296,7 +296,7 @@
     },
     "envelope/encode/comline.call@2/256": {
       "instructions": {
-        "value": 10737,
+        "value": 10736,
         "spread": 0.0
       },
       "instructions-opt": {
@@ -306,27 +306,27 @@
     },
     "envelope/encode/comline.call@2/4096": {
       "instructions": {
-        "value": 13000,
+        "value": 13006,
         "spread": 0.0
       },
       "instructions-opt": {
-        "value": 9051,
+        "value": 9041,
         "spread": 0.0
       }
     },
     "envelope/encode/comline.call@2/65536": {
       "instructions": {
-        "value": 30951,
+        "value": 30953,
         "spread": 0.0
       },
       "instructions-opt": {
-        "value": 30962,
+        "value": 30964,
         "spread": 0.0
       }
     },
     "envelope/encode/comline.call@3/16": {
       "instructions": {
-        "value": 8316,
+        "value": 8317,
         "spread": 0.0
       },
       "instructions-opt": {
@@ -336,27 +336,27 @@
     },
     "envelope/encode/comline.call@3/256": {
       "instructions": {
-        "value": 11011,
+        "value": 11010,
         "spread": 0.0
       },
       "instructions-opt": {
-        "value": 6807,
+        "value": 6806,
         "spread": 0.0
       }
     },
     "envelope/encode/comline.call@3/4096": {
       "instructions": {
-        "value": 13273,
+        "value": 13281,
         "spread": 0.0
       },
       "instructions-opt": {
-        "value": 9051,
+        "value": 9048,
         "spread": 0.0
       }
     },
     "envelope/encode/comline.call@3/65536": {
       "instructions": {
-        "value": 31222,
+        "value": 31226,
         "spread": 0.0
       },
       "instructions-opt": {
@@ -366,7 +366,7 @@
     },
     "envelope/encode/jsonrpc@1/16": {
       "instructions": {
-        "value": 7700,
+        "value": 7701,
         "spread": 0.0
       },
       "instructions-opt": {
@@ -376,32 +376,32 @@
     },
     "envelope/encode/jsonrpc@1/256": {
       "instructions": {
-        "value": 8536,
+        "value": 8537,
         "spread": 0.0
       },
       "instructions-opt": {
-        "value": 5996,
+        "value": 5998,
         "spread": 0.0
       }
     },
     "envelope/encode/jsonrpc@1/4096": {
       "instructions": {
-        "value": 24682,
-        "spread": 1e-06
+        "value": 24730,
+        "spread": 2.5e-05
       },
       "instructions-opt": {
-        "value": 22248,
-        "spread": 2.5e-05
+        "value": 22245,
+        "spread": 4e-06
       }
     },
     "envelope/encode/jsonrpc@1/65536": {
       "instructions": {
-        "value": 264700,
-        "spread": 8e-06
+        "value": 264663,
+        "spread": 1.6e-05
       },
       "instructions-opt": {
-        "value": 265330,
-        "spread": 7e-06
+        "value": 265269,
+        "spread": 2.2e-05
       }
     },
     "envelope/decode/comline.call@1/16": {
@@ -436,7 +436,7 @@
     },
     "envelope/decode/comline.call@1/65536": {
       "instructions": {
-        "value": 3967,
+        "value": 3968,
         "spread": 0.0
       },
       "instructions-opt": {
@@ -446,7 +446,7 @@
     },
     "envelope/decode/comline.call@2/16": {
       "instructions": {
-        "value": 6184,
+        "value": 6183,
         "spread": 0.0
       },
       "instructions-opt": {
@@ -456,7 +456,7 @@
     },
     "envelope/decode/comline.call@2/256": {
       "instructions": {
-        "value": 6184,
+        "value": 6183,
         "spread": 0.0
       },
       "instructions-opt": {
@@ -476,17 +476,17 @@
     },
     "envelope/decode/comline.call@2/65536": {
       "instructions": {
-        "value": 6286,
+        "value": 6287,
         "spread": 0.0
       },
       "instructions-opt": {
-        "value": 6287,
+        "value": 6288,
         "spread": 0.0
       }
     },
     "envelope/decode/comline.call@3/16": {
       "instructions": {
-        "value": 6565,
+        "value": 6564,
         "spread": 0.0
       },
       "instructions-opt": {
@@ -516,18 +516,18 @@
     },
     "envelope/decode/comline.call@3/65536": {
       "instructions": {
-        "value": 6667,
+        "value": 6668,
         "spread": 0.0
       },
       "instructions-opt": {
-        "value": 6668,
+        "value": 6669,
         "spread": 0.0
       }
     },
     "envelope/decode/jsonrpc@1/16": {
       "instructions": {
         "value": 55275,
-        "spread": 0.0
+        "spread": 2e-06
       },
       "instructions-opt": {
         "value": 33927,
@@ -540,28 +540,28 @@
         "spread": 1e-06
       },
       "instructions-opt": {
-        "value": 37294,
+        "value": 37296,
         "spread": 2e-06
       }
     },
     "envelope/decode/jsonrpc@1/4096": {
       "instructions": {
-        "value": 115426,
+        "value": 115331,
         "spread": 1e-06
       },
       "instructions-opt": {
-        "value": 93877,
-        "spread": 2e-06
+        "value": 93746,
+        "spread": 9e-06
       }
     },
     "envelope/decode/jsonrpc@1/65536": {
       "instructions": {
-        "value": 1006430,
-        "spread": 3e-06
+        "value": 1006409,
+        "spread": 4e-06
       },
       "instructions-opt": {
-        "value": 985976,
-        "spread": 8e-06
+        "value": 985973,
+        "spread": 1e-06
       }
     },
     "handshake/encode": {
@@ -571,7 +571,7 @@
       },
       "instructions-opt": {
         "value": 723,
-        "spread": 0.000102
+        "spread": 0.000116
       }
     },
     "handshake/decode": {
@@ -581,7 +581,7 @@
       },
       "instructions-opt": {
         "value": 618,
-        "spread": 0.00012
+        "spread": 0.0
       }
     },
     "handshake/check": {
@@ -591,17 +591,17 @@
       },
       "instructions-opt": {
         "value": 244,
-        "spread": 0.000992
+        "spread": 0.0
       }
     },
     "connection/step": {
       "instructions": {
         "value": 42081,
-        "spread": 1.1e-05
+        "spread": 1e-06
       },
       "instructions-opt": {
-        "value": 15304,
-        "spread": 6.8e-05
+        "value": 15305,
+        "spread": 9e-06
       }
     }
   }
