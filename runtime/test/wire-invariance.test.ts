@@ -41,7 +41,7 @@ interface ShapeFacts {
   files: Record<string, FileFacts>;
   /** Every distinct `CONNECTION_IR_HASH` the shape defines: one, the package's. */
   connectionIrHash: string[];
-  /** Every distinct Hello of the package's whole connection, as hex: its header with every protocol's entry. */
+  /** Every distinct Hello of a whole connection of the package's, as hex: its header with every protocol's entry. */
   hello: string[];
   /** Every distinct codec `Format` is built from. */
   format: string[];
@@ -147,10 +147,14 @@ test("the generated fixtures' wire constants are the recorded ones", () => {
   }
 });
 
-test("each fixture has one connection digest, one Hello and one format", () => {
+test("each fixture has one connection digest, and one Hello and one format per connection", () => {
+  const paths = sources(GENERATED);
   for (const [shape, facts] of Object.entries(record())) {
     assert.ok(facts.connectionIrHash.length <= 1, `${shape}: ${facts.connectionIrHash.join(", ")}`);
-    assert.ok(facts.hello.length <= 1, `${shape}: more than one HELLO`);
-    assert.ok(facts.format.length <= 1, `${shape}: ${facts.format.join(", ")}`);
+    // A connection set has a module, and so a Hello, of its own.
+    const sets = paths.filter((p) => p.startsWith(`${shape}/`) && p.endsWith("_connection.ts")).length;
+    if (sets) assert.equal(facts.hello.length, sets, `${shape}: a HELLO per connection set`);
+    assert.ok(facts.hello.length <= Math.max(sets, 1), `${shape}: more than one HELLO`);
+    assert.ok(facts.format.length <= Math.max(sets, 1), `${shape}: ${facts.format.join(", ")}`);
   }
 });

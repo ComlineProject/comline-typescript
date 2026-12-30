@@ -80,6 +80,7 @@ fn main() -> eyre::Result<()> {
         dependencies: vec![],
         provenance: Default::default(),
         linked: Default::default(),
+        connection_sets: vec![],
     };
 
     let files = generate_typescript(&req)?;

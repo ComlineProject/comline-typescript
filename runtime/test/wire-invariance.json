@@ -712,6 +712,147 @@
       "PackedCodec"
     ]
   },
+  "sets": {
+    "files": {
+      "sets/conformance/admin.ts": {
+        "irHash": "0xcc4174b917e48376",
+        "protocolNumbers": [
+          2,
+          2,
+          3,
+          3
+        ],
+        "callTables": {
+          "ADMIN_CALLS": [
+            "kick",
+            "ban"
+          ],
+          "ALERTS_CALLS": [
+            "raised"
+          ]
+        },
+        "callsWritten": [
+          "1 kick",
+          "0 ban",
+          "0 raised"
+        ],
+        "callsTaken": [
+          1,
+          0,
+          0
+        ]
+      },
+      "sets/conformance.ts": {
+        "irHash": "0x9449c3abfe37d1bd",
+        "protocolNumbers": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "callTables": {
+          "CHAT_CALLS": [
+            "send",
+            "leave"
+          ],
+          "EVENTS_CALLS": [
+            "shown"
+          ]
+        },
+        "callsWritten": [
+          "1 send",
+          "0 leave",
+          "0 shown"
+        ],
+        "callsTaken": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    "connectionIrHash": [
+      "0x25ae4da556bd5773"
+    ],
+    "hello": [
+      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10200a1b200000001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0200f1e2000001f1e200010001a1b200010001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0100f1e2000000",
+      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10300a1b200000001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0200f1e2000001f1e200010002a1b200020001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0200f1e2000001f1e200010003a1b200030001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0100f1e2000000"
+    ],
+    "format": [
+      "PackedCodec"
+    ]
+  },
+  "sets_own_wire": {
+    "files": {
+      "sets_own_wire/conformance/admin.ts": {
+        "irHash": "0xcc4174b917e48376",
+        "protocolNumbers": [
+          2,
+          2,
+          3,
+          3
+        ],
+        "callTables": {
+          "ADMIN_CALLS": [
+            "kick",
+            "ban"
+          ],
+          "ALERTS_CALLS": [
+            "raised"
+          ]
+        },
+        "callsWritten": [
+          "1 kick",
+          "0 ban",
+          "0 raised"
+        ],
+        "callsTaken": [
+          1,
+          0,
+          0
+        ]
+      },
+      "sets_own_wire/conformance.ts": {
+        "irHash": "0x9449c3abfe37d1bd",
+        "protocolNumbers": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "callTables": {
+          "CHAT_CALLS": [
+            "send",
+            "leave"
+          ],
+          "EVENTS_CALLS": [
+            "shown"
+          ]
+        },
+        "callsWritten": [
+          "1 send",
+          "0 leave",
+          "0 shown"
+        ],
+        "callsTaken": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    "connectionIrHash": [
+      "0x25ae4da556bd5773"
+    ],
+    "hello": [
+      "434f0201000123456789abcdef0123456789abcdef0001000003000e464f70308373517f4335f5220fa870014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10300a1b200000001006b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b02000a1b0000010a1b00010002a1b200020001006b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b02000a1b0000010a1b00010003a1b200030001006b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b01000a1b000000",
+      "434f0201000123456789abcdef0123456789abcdef00010000030052185fd60992ad43029cc29962b3afb4014e6ede7cc8f5aa52ce169f9e656740e20258809aaf4b47d56c69b2c1fc9d4330c10200a1b200000001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0200f1e2000001f1e200010001a1b200010001005a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0100f1e2000000"
+    ],
+    "format": [
+      "JsonCodec",
+      "PackedCodec"
+    ]
+  },
   "subset/": {
     "files": {
       "subset/admin.ts": {

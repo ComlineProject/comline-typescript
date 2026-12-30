@@ -98,6 +98,9 @@ pub const SUPPORT: SupportTable = &[
     (Feature::Bounds, Support::supported()),
     // A string of exactly one code point, checked.
     (Feature::Chars, Support::supported()),
+    // A module per set. A sender's check is the runtime's, against what the
+    // connection it's on agreed, so one check does for every set.
+    (Feature::ConnectionSets, Support::supported()),
 ];
 
 /// The documentation pages this generator points users at, by topic.

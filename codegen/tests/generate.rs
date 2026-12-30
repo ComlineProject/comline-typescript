@@ -7,6 +7,8 @@ use comline_core::schema::ir::compiler::interpreter::incremental::IncrementalInt
 use comline_core::schema::ir::compiler::Compile;
 use comline_core::wire::WireKind;
 
+mod common;
+
 fn code_req(schemas: &[(String, Vec<FrozenUnit>)]) -> GenerateRequest {
     GenerateRequest {
         mode: Mode::Code,
@@ -25,6 +27,7 @@ fn code_req(schemas: &[(String, Vec<FrozenUnit>)]) -> GenerateRequest {
         dependencies: vec![],
         provenance: Default::default(),
         linked: Default::default(),
+        connection_sets: vec![],
     }
 }
 
@@ -46,6 +49,7 @@ fn lib_req(schemas: &[(String, Vec<FrozenUnit>)]) -> GenerateRequest {
         dependencies: vec![],
         provenance: Default::default(),
         linked: Default::default(),
+        connection_sets: vec![],
     }
 }
 
@@ -2302,6 +2306,7 @@ fn chat_facts(
     PackageFacts {
         id: Some(id.into()),
         version: version.into(),
+        connection_sets: vec![],
         protocols: vec![ProtocolFacts {
             path: "chat::Chat".into(),
             namespace: "chat".into(),
@@ -2468,6 +2473,7 @@ fn subset_req() -> GenerateRequest {
     let facts = PackageFacts {
         id: Some("0123456789abcdef0123456789abcdef".into()),
         version: "0.1.0".into(),
+        connection_sets: vec![],
         protocols: vec![
             protocol("public", "Chat", 0, "aa", "send"),
             protocol("public", "Events", 1, "bb", "shown"),
@@ -2683,4 +2689,124 @@ fn a_schema_named_like_the_shared_module_is_refused() {
     schemas.push(("wire".to_string(), vec![]));
     let error = generate_typescript(&code_req(&schemas)).unwrap_err().to_string();
     assert!(error.contains("a schema named `wire` would be overwritten"), "{error}");
+}
+
+// ── a connection per set (comline-typescript#181) ──────────────────────────
+
+/// The corpus's request for `fixture`: `Chat` in the sets `admin` and
+/// `public`, `Admin` and `Alerts` in `admin`, `Events` in `public`.
+fn sets_req(fixture: &str) -> GenerateRequest {
+    let cases = comline_conformance::harness::cases(&common::GENERATOR);
+    cases.into_iter().find(|case| case.fixture == fixture).expect("the corpus has it").request
+}
+
+/// [`sets_req`] as an npm package, whose second application is a sibling: a
+/// schema and a namespace can't share a name there.
+fn sets_lib_req(fixture: &str) -> GenerateRequest {
+    let mut req = sets_req(fixture);
+    req.mode = Mode::Lib;
+    for (namespace, _) in &mut req.schemas {
+        if namespace == "conformance/admin" {
+            *namespace = "admin".into();
+        }
+    }
+    for member in req.connection_sets.iter_mut().flat_map(|set| &mut set.members) {
+        if member.namespace == "conformance::admin" {
+            member.namespace = "admin".into();
+        }
+    }
+    let facts = req.facts.as_mut().unwrap();
+    let on_sets = facts.connection_sets.iter_mut().flat_map(|set| &mut set.protocols);
+    for protocol in facts.protocols.iter_mut().chain(on_sets) {
+        if protocol.namespace == "conformance::admin" {
+            protocol.namespace = "admin".into();
+            protocol.path = format!("admin::{}", protocol.name);
+        }
+    }
+    req
+}
+
+/// `unit`, on `envelope` whatever it said before.
+fn on_envelope(unit: &mut FrozenUnit, envelope: &str) {
+    let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = unit else { return };
+    parameters.retain(|p| !matches!(p, FrozenUnit::Property { name, .. } if name == "envelope"));
+    parameters.push(FrozenUnit::Property { name: "envelope".into(), value: ConfigValue::Str(envelope.into()) });
+}
+
+/// A module per set. Kept in `runtime/test/generated/sets/` (both sets on one
+/// wire) and `sets_own_wire/` (`admin` on `json@1`), so the Node job runs them
+/// (`generated-sets.test.ts`). Regenerate with `TS_BLESS=1`.
+#[test]
+fn generated_sets_match_the_runtime_test_fixtures() {
+    for (dir, fixture) in [("sets", "connection_sets"), ("sets_own_wire", "connection_sets_own_wire")] {
+        let files = generate_typescript(&sets_req(fixture)).unwrap();
+        bless_fixture(dir, &files);
+        let paths: Vec<&str> = files.iter().map(|f| f.path.to_str().unwrap()).collect();
+        assert_eq!(paths, ["conformance.ts", "conformance/admin.ts", "admin_connection.ts", "public_connection.ts"]);
+        // A schema's file names no connection's format: it's in several.
+        assert!(!contents(&files, "conformance.ts").contains("export const Format"));
+        assert!(contents(&files, "conformance.ts").contains(
+            "Open `conn` with `admin_connection`'s or `public_connection`'s `accept` / `connect`, which run \
+             `comline.handshake@2` with this package's facts, or let its `serve` / `connect` do it."
+        ));
+    }
+}
+
+/// As a package, each set is a namespace of the root, beside the schemas, and
+/// the entry says how to serve and dial each. A protocol on no connection keeps
+/// the package's own format, and one in a set runs on its set's envelope,
+/// whatever the package's is.
+#[test]
+fn a_package_exports_each_sets_module() {
+    let mut req = sets_lib_req("connection_sets_own_wire");
+    let mut lonely = chat_units();
+    lonely.iter_mut().for_each(|unit| on_envelope(unit, "comline.call@1"));
+    req.schemas.push(("lonely".into(), lonely));
+    let (_, units) = req.schemas.iter_mut().find(|(namespace, _)| namespace == "conformance").unwrap();
+    units.iter_mut().for_each(|unit| on_envelope(unit, "comline.call@1"));
+    req.wire = comline_codegen::wire::official_for("typescript");
+
+    let files = generate_typescript(&req).unwrap();
+    let root = contents(&files, "src/index.ts");
+    for expected in [
+        "export * as admin_connection from \"./admin_connection.js\";\n",
+        "export * as public_connection from \"./public_connection.js\";\n",
+        " * - Implement what you provide on the `admin` connection: `conformance.Chat`; `admin.Admin`, `admin.Alerts`.\n",
+        " * - Serve with `admin_connection.serve(transport, { chat, admin })`; \
+         `admin_connection.accept(transport, { chat, admin })` takes the same and hands back the connection.\n",
+        " * - Dial with `public_connection.connect(transport, { events })`.\n",
+        " * - `lonely.Chat` has its own envelope: ",
+    ] {
+        assert!(root.contains(expected), "missing `{expected}` in:\n{root}");
+    }
+    assert_eq!(root.matches("Call the other end with").count(), 1, "the same call, said once\n{root}");
+    // Only `lonely` is on no connection.
+    assert_eq!(root.matches("has its own envelope").count(), 1, "{root}");
+    assert!(!root.contains("export * from"), "there's no connection of the whole package\n{root}");
+    assert!(contents(&files, "src/lonely.ts").contains("export const Format: Codec = new PackedCodec();"));
+    assert!(contents(&files, "src/conformance.ts").contains("export class ChatSender"));
+    assert!(contents(&files, "src/admin_connection.ts").contains("export const Format: Codec = new JsonCodec();"));
+}
+
+/// Core refuses the name when a package is compiled; a request built by hand
+/// is refused here, in both modes.
+#[test]
+fn a_schema_named_like_a_sets_module_is_refused() {
+    for mut req in [sets_req("connection_sets"), sets_lib_req("connection_sets")] {
+        req.schemas.push(("admin_connection".into(), vec![]));
+        let error = generate_typescript(&req).unwrap_err().to_string();
+        assert!(error.contains("connection set `admin`"), "{error}");
+    }
+}
+
+/// Core lets each member of a set state its handshake's policies, and a
+/// connection runs one handshake: a set whose members differ is refused rather
+/// than generated without its module.
+#[test]
+fn a_set_whose_protocols_disagree_is_refused() {
+    let mut req = sets_req("connection_sets");
+    let admin = req.connection_sets.iter_mut().find(|set| set.name == "admin").unwrap();
+    admin.members[0].handshake.params.insert("functions".into(), "strict".into());
+    let error = generate_typescript(&req).unwrap_err().to_string();
+    assert!(error.contains("different parameters"), "{error}");
 }

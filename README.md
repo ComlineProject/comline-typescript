@@ -100,6 +100,7 @@ with the fixtures that prove each claim, is in [`FEATURES.md`](FEATURES.md)
 | the `msgpack@1` format <br><sub>`format-msgpack`</sub> | ❌ unsupported: `@comline/runtime` has no MessagePack codec yet (comline-typescript#182) |
 | bounds <br><sub>`bounds`</sub> | ✅ supported |
 | single characters <br><sub>`chars`</sub> | ✅ supported |
+| connection sets <br><sub>`connection-sets`</sub> | ✅ supported |
 
 <!-- features:end -->
 
