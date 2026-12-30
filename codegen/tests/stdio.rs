@@ -41,6 +41,7 @@ fn request(fx: &Fixture, version: &str) -> GenerateRequest {
         dependencies: fx.dependencies.iter().map(|d| d.to_string()).collect(),
         provenance: Default::default(),
         linked: Default::default(),
+        connection_sets: vec![],
     }
 }
 

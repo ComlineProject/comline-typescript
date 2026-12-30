@@ -65,6 +65,8 @@ fn request(fixture: &str) -> GenerateRequest {
 #[bench::nested_protocol("nested_protocol")]
 #[bench::connections_subset("connections_subset")]
 #[bench::dependency_imports("dependency_imports")]
+#[bench::connection_sets("connection_sets")]
+#[bench::connection_sets_own_wire("connection_sets_own_wire")]
 fn corpus(request: GenerateRequest) -> (GenerateRequest, Vec<GeneratedFile>) {
     let files = (GENERATOR.generate)(black_box(&request)).expect("generation");
     (request, black_box(files))

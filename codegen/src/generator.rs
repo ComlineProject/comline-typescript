@@ -29,11 +29,17 @@
 //! `std`'s own schemas are not emitted at all and their types come from
 //! [`STD_PACKAGE`] instead.
 //!
+//! A package whose protocols are on a connection has a module for it,
+//! `connection.ts`; one with connection sets (`@connection`) has one per set,
+//! `<set>_connection.ts`. Those are rendered the same way, from the request
+//! [`comline_codegen::sets`] makes for the set.
+//!
 //! `code` mode emits bare `<namespace>.ts`; `lib` mode adds a `package.json`
 //! (declaring `@comline/runtime` and `@comline/std` as needed), a
 //! `tsconfig.json`, and an `index.ts` barrel per namespace level
 //! ([`NamespaceTree`], laid out by [`TsLayout`]). See design/generation.md.
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -49,6 +55,7 @@ use comline_core::schema::ir::unverified;
 use eyre::Result;
 
 use comline_codegen::connections;
+use comline_codegen::sets;
 use comline_codegen::collisions::{self, Derived};
 use comline_codegen::modules::{NamespaceTree, TreeLayout};
 use comline_codegen::naming::{camel, pascal, screaming_snake};
@@ -60,7 +67,7 @@ use comline_codegen::validation::{Validation, Value};
 use crate::ident::{ident, is_reserved, method_ident};
 use crate::imports;
 use comline_codegen::opening::{Entry, Opening};
-use comline_codegen::protocol::{WireMapping, Packages};
+use comline_codegen::protocol::WireMapping;
 use comline_codegen::{GenerateRequest, GeneratedFile, Mode, PackageMeta};
 
 /// The request's wire entries: the class each one maps to in
@@ -96,16 +103,22 @@ pub fn generate_typescript(req: &GenerateRequest) -> Result<Vec<GeneratedFile>> 
     // already refused it.
     comline_codegen::wire::check(req)?;
     // And resolves to what it opens with, which rendering then relies on.
-    for (_, units) in &req.schemas {
+    // One in a connection set opens with what its set does, below.
+    for (namespace, units) in &req.schemas {
         for unit in units {
-            if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = unit {
-                Opening::of_protocol(req, parameters)?;
+            if let FrozenUnit::Protocol(unit_items::Protocol { name, parameters, .. }) = unit {
+                if !in_a_set(req, namespace, name) {
+                    Opening::of_protocol(req, parameters)?;
+                }
             }
         }
     }
     // A protocol addressed by wire numbers, or running `comline.handshake@2`, has the
     // facts it needs; nothing is ever numbered by position instead.
     comline_codegen::facts::check(req)?;
+    for connection in sets::of(req).unwrap_or_default() {
+        Opening::of_connection(&connection.request, &connection.connection)?;
+    }
     let codec = type_of(&req.wire, &req.wire_format);
     // JSON-RPC protocols sharing a connection whose bare method names one
     // side couldn't tell apart; a dependency's protocols aren't on it.
@@ -137,21 +150,28 @@ pub fn generate_typescript(req: &GenerateRequest) -> Result<Vec<GeneratedFile>> 
     // collision in the last one does not arrive after the earlier files are
     // already written.
     for (namespace, units) in emitted {
-        collisions::check(namespace, units, derived_names(units, &req.schemas, req.packages(), &req.wire))?;
+        collisions::check(namespace, units, derived_names(namespace, units, req))?;
     }
-    let connection = package_connection(req, emitted);
+    let connections = package_connections(req, emitted);
+    // The package's one connection, for a package without connection sets.
+    let connection = connections.iter().find(|c| c.set.is_none());
     // The constants every file of the package would otherwise define for
     // itself, in a module of their own when more than one would.
     let wire = shared_constants(req, emitted, connection.is_some());
-    let facts = PackageFacts {
-        wire,
-        covered: connection
-            .iter()
-            .flat_map(|c| c.server.iter().chain(&c.client))
-            .map(|p| (p.namespace.clone(), p.name.clone()))
-            .collect(),
-    };
-    let package = connection.as_ref().and_then(|c| package_module(&header, req, c, codec, &facts));
+    let facts = PackageFacts { wire, connections: &connections };
+    let package = connection.and_then(|c| package_module(&header, req, c, &facts));
+    let mut set_modules: Vec<(String, String)> = Vec::new();
+    for c in connections.iter().filter(|c| c.set.is_some()) {
+        let module = c.module();
+        // Core refuses the name too; this catches a request built by hand.
+        if emitted.iter().any(|(ns, _)| comline_codegen::facts::namespace_segments(ns).next() == Some(module.as_str())) {
+            return Err(eyre::eyre!(
+                "a schema named `{module}` would take the module of the connection set `{}` - rename either",
+                c.set.unwrap_or_default()
+            ));
+        }
+        set_modules.extend(package_module(&header, req, c, &facts).map(|contents| (module, contents)));
+    }
     // Loose files or a `src/` tree, the package module has a file of its own,
     // which a schema of that name would be.
     if package.is_some() && emitted.iter().any(|(namespace, _)| namespace == PACKAGE_MODULE) {
@@ -190,6 +210,10 @@ pub fn generate_typescript(req: &GenerateRequest) -> Result<Vec<GeneratedFile>> 
             })
             .chain(package.map(|contents| GeneratedFile {
                 path: PathBuf::from(format!("{PACKAGE_MODULE}.ts")),
+                contents,
+            }))
+            .chain(set_modules.into_iter().map(|(module, contents)| GeneratedFile {
+                path: PathBuf::from(format!("{module}.ts")),
                 contents,
             }))
             .chain(facts.wire.map(|constants| GeneratedFile {
@@ -232,6 +256,15 @@ pub fn generate_typescript(req: &GenerateRequest) -> Result<Vec<GeneratedFile>> 
                 root.contents.push_str(&format!("export * from \"./{PACKAGE_MODULE}.js\";\n"));
                 sources.push(GeneratedFile { path: PathBuf::from(format!("src/{PACKAGE_MODULE}.ts")), contents });
             }
+            // A connection set's under its own name, as a schema's.
+            for (module, contents) in set_modules {
+                let root = sources
+                    .iter_mut()
+                    .find(|f| f.path == std::path::Path::new("src/index.ts"))
+                    .ok_or_else(|| eyre::eyre!("no root barrel to export the connection sets from"))?;
+                root.contents.push_str(&format!("export * as {module} from \"./{module}.js\";\n"));
+                sources.push(GeneratedFile { path: PathBuf::from(format!("src/{module}.ts")), contents });
+            }
             // The shared constants beside it, at the root too: through the
             // package module where there is one, which re-exports them.
             if let Some(constants) = facts.wire {
@@ -248,7 +281,7 @@ pub fn generate_typescript(req: &GenerateRequest) -> Result<Vec<GeneratedFile>> 
                 });
             }
             // What the package's entry says to start from.
-            if let Some(entry) = entry_points(req, emitted, connection.as_ref()) {
+            if let Some(entry) = entry_points(req, emitted, &connections) {
                 let root = sources
                     .iter_mut()
                     .find(|f| f.path == std::path::Path::new("src/index.ts"))
@@ -462,12 +495,7 @@ fn package_json(
 /// The shapes differ from Rust's - there is no per-function error type and no
 /// protocol-wide union here, but every `error` grows an `Error` suffix, which
 /// Rust has no equivalent of. Keep it in step with the emitters below.
-fn derived_names(
-    units: &[FrozenUnit],
-    schemas: &[(String, Vec<FrozenUnit>)],
-    packages: Packages<'_>,
-    wire: &Wire,
-) -> Vec<Derived> {
+fn derived_names(namespace: &str, units: &[FrozenUnit], req: &GenerateRequest) -> Vec<Derived> {
     let mut derived = Vec::new();
     let mut any_protocol = false;
     let mut any_connection = false;
@@ -507,13 +535,16 @@ fn derived_names(
                 ..
             }) => {
                 any_protocol = true;
-                any_formatted |= uses_format(parameters, wire);
+                // One in a connection set runs on its set's wire, which the
+                // set's module names and this file doesn't.
+                let in_a_set = in_a_set(req, namespace, proto);
+                any_formatted |= !in_a_set && uses_format(parameters, &req.wire);
                 derived.push(Derived::new(
                     format!("{proto}Dispatcher"),
                     format!("protocol `{proto}`'s dispatcher"),
                 ));
-                if connections::on_connection_among(schemas, packages, wire, parameters) {
-                    any_connection = true;
+                if in_a_set || on_connection(req, parameters) {
+                    any_connection |= !in_a_set;
                     derived.push(Derived::new(
                         format!("{proto}Sender"),
                         format!("protocol `{proto}`'s sender"),
@@ -631,8 +662,11 @@ fn schema_source(
                 parameters,
                 ..
             }) => {
+                let on: Vec<&EmittedConnection> =
+                    package.connections.iter().filter(|c| c.covers(namespace, name)).collect();
+                let (req, parameters) = package.view(req, namespace, name, parameters);
                 // `facts::check` has vouched for every protocol that needs facts.
-                let addressing = connections::on_connection_among(schemas, req.packages(), &req.wire, parameters)
+                let addressing = on_connection(req, parameters)
                     .then(|| {
                         comline_codegen::facts::addressing_in(
                             req,
@@ -657,8 +691,7 @@ fn schema_source(
                     addressing,
                     &errors,
                     &types,
-                    // Built by the package's `provideServices`, not by a user.
-                    package.covered.contains(&(namespace.to_string(), name.clone())),
+                    &on,
                     package.wire.map(|_| relative_specifier(namespace, WIRE_MODULE)),
                 ));
             }
@@ -672,25 +705,23 @@ fn schema_source(
 
     // Which envelopes the protocols in this file reach for: the lockstep ones
     // only, since a protocol on a connection names none of its own.
-    let on_connection = |parameters: &[FrozenUnit]| connections::on_connection_among(schemas, req.packages(), &req.wire, parameters);
-    let picks: Vec<EnvelopeChoice> = units
-        .iter()
-        .filter_map(|u| match u {
-            FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) if !on_connection(parameters) => {
-                Some(envelope_choice(parameters, req, &types))
+    let protocols = || {
+        units.iter().filter_map(|u| match u {
+            FrozenUnit::Protocol(unit_items::Protocol { name, parameters, .. }) => {
+                Some((name, package.view(req, namespace, name, parameters)))
             }
             _ => None,
         })
+    };
+    let picks: Vec<EnvelopeChoice> = protocols()
+        .filter(|(_, (req, parameters))| !on_connection(req, parameters))
+        .map(|(_, (req, parameters))| envelope_choice(parameters, req, &types))
         .collect();
     let has_lockstep = !picks.is_empty();
-    let has_connection = units.iter().any(
-        |u| matches!(u, FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) if on_connection(parameters)),
-    );
-    // Whether a protocol here encodes with the package's codec: an envelope that
-    // writes JSON carries it whatever it says.
-    let formatted = units.iter().any(|u| {
-        matches!(u, FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) if uses_format(parameters, wire))
-    });
+    let has_connection = protocols().any(|(_, (req, parameters))| on_connection(req, parameters));
+    // What the file needs of the package's wire: a protocol in a connection
+    // set runs on its set's, whose module defines it.
+    let needs = constants_of(namespace, units, req);
 
     // The runtime import and the `IR_HASH` const, which only depend on the
     // schema's own shape.
@@ -705,11 +736,10 @@ fn schema_source(
         values.extend(["RuntimeError", "resolveKind"]);
         // Only a protocol the package reaches is checked against its facts: a
         // dependency's is addressed by position, so has nothing to check.
-        if units.iter().any(|u| {
-            matches!(u, FrozenUnit::Protocol(unit_items::Protocol { name, parameters, .. })
-                if on_connection(parameters)
-                    && connections::reached(req.packages(), namespace, name)
-                    && opening(req, parameters).per_protocol)
+        if protocols().any(|(name, (req, parameters))| {
+            on_connection(req, parameters)
+                && connections::reached(req.packages(), namespace, name)
+                && opening(req, parameters).per_protocol
         }) {
             values.push("checkCall");
         }
@@ -721,7 +751,7 @@ fn schema_source(
             import_class(wire, &pick.name, &mut values, &mut external);
         }
         // The package's codec, where this file defines `Format` itself.
-        if formatted && package.wire.is_none() {
+        if needs.format && package.wire.is_none() {
             import_class(wire, &req.wire_format, &mut values, &mut external);
         }
         for format in picks.iter().filter_map(|p| p.own_format.as_deref()) {
@@ -777,7 +807,7 @@ fn schema_source(
             schema_ir_hash(units)
         ));
         // Defined here unless the package keeps them in a module of their own.
-        if has_connection && package.wire.is_none() {
+        if needs.connection_hash && package.wire.is_none() {
             ir_hash.push_str(&format!(
                 "/** Digest of every schema in the package — what a connection's handshake\n\
                  *  checks, so both ends agree on each protocol's number. */\n\
@@ -785,7 +815,7 @@ fn schema_source(
                 connections::connection_ir_hash(schemas)
             ));
         }
-        if formatted && package.wire.is_none() {
+        if needs.format && package.wire.is_none() {
             ir_hash.push_str(&format!(
                 "/** The package's wire format (`wire.format`): what this file's helpers\n\
                  *  encode with, and what the peer has to speak too. */\n\
@@ -1140,6 +1170,16 @@ fn connection_envelope(envelope: Entry<'_>) -> Option<&str> {
     }
 }
 
+/// Whether a protocol with these `parameters` is on a connection of `req`'s.
+fn on_connection(req: &GenerateRequest, parameters: &[FrozenUnit]) -> bool {
+    connections::on_connection_among(&req.schemas, req.packages(), &req.wire, parameters)
+}
+
+/// Whether the protocol `namespace::name` is in a connection set.
+fn in_a_set(req: &GenerateRequest, namespace: &str, name: &str) -> bool {
+    req.connection_sets.iter().any(|set| sets::member(set, namespace, name).is_some())
+}
+
 /// Whether a protocol encodes with the package's `Format`: its envelope
 /// carries bytes, and writes no grammar of its own.
 fn uses_format(parameters: &[FrozenUnit], wire: &Wire) -> bool {
@@ -1195,33 +1235,76 @@ fn external_imports(external: &BTreeMap<&str, Vec<&str>>, binding: impl Fn(&str)
 
 // ── the package's connection ───────────────────────────────────────────────
 
-/// The package module's file, beside the schemas: `connection.ts`.
+/// The package module's file, beside the schemas: `connection.ts`. A
+/// connection set's is `<set>_connection.ts`.
 const PACKAGE_MODULE: &str = "connection";
 
 /// The shared constants' module, beside the package module: `wire.ts`.
 const WIRE_MODULE: &str = "wire";
 
-/// The package's one connection as this package emits it: what each side
-/// provides is narrowed to the protocols whose schemas are emitted here (an
-/// external `std` provides nothing). `None` when no protocol this package
-/// emits is on a connection, or when its protocols don't share one
-/// (`comline generation` says why).
-struct EmittedConnection {
+/// A connection of the package's, its only one or a set's, as this package
+/// emits it: what each side provides is narrowed to the protocols whose schemas
+/// are emitted here (an external `std` provides nothing).
+struct EmittedConnection<'r> {
+    /// The connection set it's for; `None` for the package's one connection.
+    set: Option<&'r str>,
+    /// The request it's generated from: the package's, or the one of the set's
+    /// protocols on the set's wire. Its schemas aren't the package's then: a
+    /// hash of those is of the package's request.
+    request: Cow<'r, GenerateRequest>,
     package: connections::PackageConnection,
     server: Vec<connections::Provided>,
     client: Vec<connections::Provided>,
 }
 
-fn package_connection(req: &GenerateRequest, emitted: &[(String, Vec<FrozenUnit>)]) -> Option<EmittedConnection> {
-    let package = connections::package_connection_among(&req.schemas, req.packages(), &req.wire).ok()??;
+impl EmittedConnection<'_> {
+    /// Its module's name, which is its file's: `connection`, `admin_connection`.
+    fn module(&self) -> String {
+        match self.set {
+            Some(set) => format!("{set}_{PACKAGE_MODULE}"),
+            None => PACKAGE_MODULE.to_string(),
+        }
+    }
+
+    /// Whether it provides the protocol `namespace::name`, on either side.
+    fn covers(&self, namespace: &str, name: &str) -> bool {
+        self.server.iter().chain(&self.client).any(|p| p.namespace == namespace && p.name == name)
+    }
+
+    /// What the protocol `namespace::name` states on this connection: its
+    /// envelope and handshake are the connection's.
+    fn parameters(&self, namespace: &str, name: &str) -> Option<&[FrozenUnit]> {
+        let schemas = self.request.schemas.iter().filter(|(ns, _)| ns == namespace);
+        schemas.flat_map(|(_, units)| units).find_map(|unit| match unit {
+            FrozenUnit::Protocol(protocol) if protocol.name == name => Some(protocol.parameters.as_slice()),
+            _ => None,
+        })
+    }
+}
+
+/// Every connection of the package: its one, or one per connection set. None
+/// when no protocol this package emits is on a connection, or when its
+/// protocols don't share one (`comline generation` says why). `facts::check`
+/// has refused a set whose protocols don't.
+fn package_connections<'r>(
+    req: &'r GenerateRequest,
+    emitted: &[(String, Vec<FrozenUnit>)],
+) -> Vec<EmittedConnection<'r>> {
     let emitted_only = |side: &[connections::Provided]| -> Vec<connections::Provided> {
         side.iter().filter(|p| emitted.iter().any(|(ns, _)| *ns == p.namespace)).cloned().collect()
     };
-    let (server, client) = (emitted_only(&package.server), emitted_only(&package.client));
-    if server.is_empty() && client.is_empty() {
-        return None;
-    }
-    Some(EmittedConnection { package, server, client })
+    sets::of(req)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|sets::Connection { set, request, connection }| EmittedConnection {
+            set: set.map(|set| set.name.as_str()),
+            request,
+            server: emitted_only(&connection.server),
+            client: emitted_only(&connection.client),
+            package: connection,
+        })
+        .filter(|c| !c.server.is_empty() || !c.client.is_empty())
+        .collect()
 }
 
 /// Which of the package-wide constants a file defines for itself.
@@ -1235,14 +1318,17 @@ struct Constants {
 
 /// What a schema file defines of them when nothing is shared: `Format` for a
 /// protocol that encodes with the package's format, `CONNECTION_IR_HASH` for
-/// one on a connection.
-fn constants_of(units: &[FrozenUnit], req: &GenerateRequest) -> Constants {
+/// one on a connection. One in a connection set needs neither: its set's module
+/// has both.
+fn constants_of(namespace: &str, units: &[FrozenUnit], req: &GenerateRequest) -> Constants {
     let mut constants = Constants::default();
     for unit in units {
-        if let FrozenUnit::Protocol(unit_items::Protocol { parameters, .. }) = unit {
+        if let FrozenUnit::Protocol(unit_items::Protocol { name, parameters, .. }) = unit {
+            if in_a_set(req, namespace, name) {
+                continue;
+            }
             constants.format |= uses_format(parameters, &req.wire);
-            constants.connection_hash |=
-                connections::on_connection_among(&req.schemas, req.packages(), &req.wire, parameters);
+            constants.connection_hash |= on_connection(req, parameters);
         }
     }
     constants
@@ -1260,8 +1346,8 @@ fn constants_of(units: &[FrozenUnit], req: &GenerateRequest) -> Constants {
 fn shared_constants(req: &GenerateRequest, emitted: &[(String, Vec<FrozenUnit>)], has_package_module: bool) -> Option<Constants> {
     let mut formats = usize::from(has_package_module);
     let mut hashes = usize::from(has_package_module);
-    for (_, units) in emitted {
-        let constants = constants_of(units, req);
+    for (namespace, units) in emitted {
+        let constants = constants_of(namespace, units, req);
         formats += usize::from(constants.format);
         hashes += usize::from(constants.connection_hash);
     }
@@ -1270,13 +1356,29 @@ fn shared_constants(req: &GenerateRequest, emitted: &[(String, Vec<FrozenUnit>)]
 }
 
 /// What a schema file needs to know about the package it is part of.
-struct PackageFacts {
+struct PackageFacts<'c, 'r> {
     /// The constants defined in the module of their own, when there is one.
     wire: Option<Constants>,
-    /// The protocols (namespace, name) the package's `Services` and
-    /// `ClientServices` provide: their dispatchers are built by
-    /// `provideServices`, not by a user.
-    covered: BTreeSet<(String, String)>,
+    /// The package's connections. A protocol on one has its dispatcher built by
+    /// that module's `provideServices`, not by a user.
+    connections: &'c [EmittedConnection<'r>],
+}
+
+impl PackageFacts<'_, '_> {
+    /// What the protocol `namespace::name` runs on: the package's request and
+    /// its own `parameters`, or for one in connection sets, a set's. What's
+    /// generated for it is the same whichever set that is: its calls carry the
+    /// numbers it has in the package, and its codec is the connection's.
+    fn view<'a>(
+        &'a self,
+        req: &'a GenerateRequest,
+        namespace: &str,
+        name: &str,
+        parameters: &'a [FrozenUnit],
+    ) -> (&'a GenerateRequest, &'a [FrozenUnit]) {
+        let set = self.connections.iter().find(|c| c.set.is_some() && c.covers(namespace, name));
+        set.and_then(|c| Some((&*c.request, c.parameters(namespace, name)?))).unwrap_or((req, parameters))
+    }
 }
 
 /// The module of shared constants: the package's wire format and the digest
@@ -1315,15 +1417,20 @@ fn wire_module(header: &str, req: &GenerateRequest, constants: Constants, codec:
     s
 }
 
-/// The package module's source: `connection.ts`.
+/// A package module's source: `connection.ts`, or a connection set's. `whole` is
+/// the package's request, whose schemas both ends' digests are of.
 fn package_module(
     header: &str,
-    req: &GenerateRequest,
+    whole: &GenerateRequest,
     connection: &EmittedConnection,
-    codec: &str,
     facts: &PackageFacts,
 ) -> Option<String> {
     let package = &connection.package;
+    let req = &*connection.request;
+    let codec = type_of(&req.wire, &req.wire_format);
+    let this = connection.module();
+    // A set's format is its own, so nothing shares it.
+    let shared = facts.wire.is_some() && connection.set.is_none();
     let (server, client) = (&connection.server, &connection.client);
     // `generate_typescript` has made sure it resolves.
     let opening = Opening::of_connection(req, package).ok()?;
@@ -1350,7 +1457,7 @@ fn package_module(
         None => {}
     }
     // The format's class, unless the shared module holds the constant.
-    if facts.wire.is_none() {
+    if !shared {
         import_class(wire, &req.wire_format, &mut values, &mut external);
     }
     if unverified {
@@ -1376,7 +1483,7 @@ fn package_module(
     for v in &values {
         s.push_str(&format!("    {v},\n"));
     }
-    if facts.wire.is_none() {
+    if !shared {
         s.push_str("    type Codec,\n");
     }
     if per_protocol {
@@ -1392,27 +1499,31 @@ fn package_module(
         s.push_str(&format!(
             "import * as {} from \"{}\";\n",
             module(namespace),
-            relative_specifier(PACKAGE_MODULE, namespace)
+            relative_specifier(&this, namespace)
         ));
     }
-    if facts.wire.is_some() {
+    if shared {
         // Defined once for every file of the package, and still found here.
         let used = if own_format { "CONNECTION_IR_HASH" } else { "CONNECTION_IR_HASH, Format" };
         s.push_str(&format!(
             "import {{ {used} }} from \"{}\";\n\n\
              /** The package's wire format and the digest of every schema in it, which every file of the package shares. */\n\
              export {{ CONNECTION_IR_HASH, Format }} from \"{}\";\n\n",
-            relative_specifier(PACKAGE_MODULE, WIRE_MODULE),
-            relative_specifier(PACKAGE_MODULE, WIRE_MODULE),
+            relative_specifier(&this, WIRE_MODULE),
+            relative_specifier(&this, WIRE_MODULE),
         ));
     } else {
+        let format_doc = match connection.set {
+            Some(set) => format!("The wire format of the `{set}` connection."),
+            None => "The package's wire format (`wire.format`).".to_string(),
+        };
         s.push_str(&format!(
-            "\n/** The package's wire format (`wire.format`). */\n\
+            "\n/** {format_doc} */\n\
              export const Format: Codec = new {codec}();\n\n\
              /** Digest of every schema in the package — what a connection's handshake\n\
              *  checks, so both ends agree on each protocol's number. */\n\
              export const CONNECTION_IR_HASH = {:#018x}n;\n\n",
-            connections::connection_ir_hash(&req.schemas)
+            connections::connection_ir_hash(&whole.schemas)
         ));
     }
     if let Some(parts) = &parts {
@@ -1605,8 +1716,15 @@ fn first_call(req: &GenerateRequest, namespace: &str, name: &str) -> Option<Stri
 
 /// What a reader of the package's connection starts from, one line each: what
 /// to implement, how to serve and dial, and how to call.
+///
+/// A connection set's module is a namespace of the root barrel, and its
+/// functions are named through it there.
 fn connection_entry(req: &GenerateRequest, connection: &EmittedConnection, spelling: Spelling) -> Vec<String> {
     let (server, client) = (&connection.server, &connection.client);
+    let within = match (connection.set, spelling) {
+        (Some(_), Spelling::Barrel) => format!("{}.", connection.module()),
+        _ => String::new(),
+    };
     // Each protocol once, in the order the package lists them, under the
     // schema it is declared in.
     let mut by_namespace: Vec<(&str, Vec<&str>)> = Vec::new();
@@ -1626,7 +1744,7 @@ fn connection_entry(req: &GenerateRequest, connection: &EmittedConnection, spell
                 .collect::<Vec<_>>()
                 .join(", ");
             match spelling {
-                Spelling::Beside => format!("{names} (in `{}`)", relative_specifier(PACKAGE_MODULE, namespace)),
+                Spelling::Beside => format!("{names} (in `{}`)", relative_specifier(&connection.module(), namespace)),
                 Spelling::Barrel => names,
             }
         })
@@ -1636,12 +1754,16 @@ fn connection_entry(req: &GenerateRequest, connection: &EmittedConnection, spell
         let fields = provided.iter().map(|p| camel(&p.field)).collect::<Vec<_>>().join(", ");
         if provided.is_empty() { "transport".to_string() } else { format!("transport, {{ {fields} }}") }
     };
-    let mut lines = vec![format!("Implement what you provide: {implement}.")];
+    let on = match (connection.set, spelling) {
+        (Some(set), Spelling::Barrel) => format!(" on the `{set}` connection"),
+        _ => String::new(),
+    };
+    let mut lines = vec![format!("Implement what you provide{on}: {implement}.")];
     lines.push(format!(
-        "Serve with `serve({0})`; `accept({0})` takes the same and hands back the connection.",
+        "Serve with `{within}serve({0})`; `{within}accept({0})` takes the same and hands back the connection.",
         fields(server)
     ));
-    lines.push(format!("Dial with `connect({})`.", fields(client)));
+    lines.push(format!("Dial with `{within}connect({})`.", fields(client)));
     // What the other end provides is what a caller reaches: the server's
     // protocols from the dialling side, the client's from the serving one.
     if let Some(p) = server.first().or_else(|| client.first()) {
@@ -1677,13 +1799,21 @@ fn entry_doc(lines: &[String], package_documentation: bool) -> String {
 fn entry_points(
     req: &GenerateRequest,
     emitted: &[(String, Vec<FrozenUnit>)],
-    connection: Option<&EmittedConnection>,
+    connections: &[EmittedConnection],
 ) -> Option<String> {
-    let mut lines = connection.map(|c| connection_entry(req, c, Spelling::Barrel)).unwrap_or_default();
+    let mut lines: Vec<String> = Vec::new();
+    for connection in connections {
+        for line in connection_entry(req, connection, Spelling::Barrel) {
+            // A call reads the same on each of a protocol's connections: said
+            // once, after the last.
+            lines.retain(|said| *said != line);
+            lines.push(line);
+        }
+    }
     for (namespace, units) in emitted {
         for unit in units {
             let FrozenUnit::Protocol(unit_items::Protocol { name, parameters, functions, .. }) = unit else { continue };
-            let lockstep = !connections::on_connection_among(&req.schemas, req.packages(), &req.wire, parameters);
+            let lockstep = !in_a_set(req, namespace, name) && !on_connection(req, parameters);
             if !lockstep || !functions.iter().any(|f| matches!(f, FrozenUnit::Function(unit_items::Function { .. }))) {
                 continue;
             }
@@ -1911,7 +2041,8 @@ fn dispatcher_doc(unverified: &str, internal: bool) -> String {
 
 /// `number` is the protocol's number on a connection, for a protocol that
 /// runs on one: its handlers take the peer, its dispatcher is provided on a
-/// `Connection`, and a `<Proto>Sender` calls it through any `Peer`.
+/// `Connection`, and a `<Proto>Sender` calls it through any `Peer`. `on` is the
+/// package's connections it's on, whose `provideServices` builds its dispatcher.
 #[allow(clippy::too_many_arguments)]
 fn protocol(
     proto: &str,
@@ -1923,7 +2054,7 @@ fn protocol(
     addressing: Option<comline_codegen::facts::Addressing>,
     errors: &HashMap<u16, String>,
     types: &TypeMapper,
-    internal: bool,
+    on: &[&EmittedConnection],
     wire: Option<String>,
 ) -> String {
     let number = addressing.as_ref().map(|a| a.protocol);
@@ -2058,7 +2189,7 @@ fn protocol(
     };
 
     // 4. the dispatcher
-    s.push_str(&dispatcher_doc(&doc, internal));
+    s.push_str(&dispatcher_doc(&doc, !on.is_empty()));
     s.push_str(&format!(
         "export class {proto}Dispatcher implements {dispatch_t} {{\n"
     ));
@@ -2191,6 +2322,13 @@ fn protocol(
         }
         args.extend(handshake.map(|class| format!("new {class}()")));
         let open = format!("`Connection.accept({})`", args.join(", "));
+        // Whose `accept` and `connect` open it: each of its sets', if it's in some.
+        let sets: Vec<String> =
+            on.iter().filter(|c| c.set.is_some()).map(|c| format!("`{}`'s", c.module())).collect();
+        let (opened_by, by) = match sets.is_empty() {
+            true => ("the package's".to_string(), "the package's"),
+            false => (sets.join(" or "), "its"),
+        };
         // The side that provides it opens: a client-provided protocol dials.
         let open = if connections::Provider::of(parameters) == connections::Provider::Client {
             open.replace("Connection.accept", "Connection.connect")
@@ -2200,7 +2338,7 @@ fn protocol(
         let open = if addressing.as_ref().is_some_and(|a| a.checks.is_some()) {
             // Only a handshake that compares per protocol has checks.
             let handshake = envelope.handshake.as_ref().map_or("its handshake", |(name, _)| name.as_str());
-            format!("the package's `accept` / `connect`, which run `{handshake}` with this package's facts")
+            format!("{opened_by} `accept` / `connect`, which run `{handshake}` with this package's facts")
         } else {
             match &wire {
                 // `Format` and `CONNECTION_IR_HASH` aren't defined in this file.
@@ -2209,7 +2347,7 @@ fn protocol(
             }
         };
         s.push_str(&format!(
-            "\n    /** Provide this protocol on `conn`: the peer's calls to it come here. Open `conn` with {open}, or let the package's `serve` / `connect` do it. */\n\
+            "\n    /** Provide this protocol on `conn`: the peer's calls to it come here. Open `conn` with {open}, or let {by} `serve` / `connect` do it. */\n\
             \x20   provideOn(conn: {connection_t}): void {{\n\
             \x20       conn.provide({proto}Dispatcher.PROTOCOL, this);\n\
             \x20   }}\n"
