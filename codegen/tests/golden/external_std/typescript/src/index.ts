@@ -5,4 +5,4 @@ export * as api from "./api.js";
 /** How this package was generated: the generator, its API revision and the
  * options that shape its types. A package linking this one checks it, beside
  * each schema's `IR_HASH`. */
-export const GENERATION_FINGERPRINT = 0xfa02764e3b2fd90dn;
+export const GENERATION_FINGERPRINT = 0x4b67c31d80ba3818n;

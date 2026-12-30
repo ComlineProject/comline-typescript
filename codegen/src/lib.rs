@@ -109,7 +109,7 @@ pub const DOCS: DocsTable = &[(
 /// What this generator bumps when its output for the same request changes
 /// shape, so packages it generated before can't be taken as matching
 /// (generation#180). A release that leaves the output alone keeps it.
-pub const API_REVISION: u32 = 1;
+pub const API_REVISION: u32 = 2;
 
 /// The parts of its generation fingerprint beyond the request's options:
 /// the `@comline/runtime` range a package it generates depends on, and the
