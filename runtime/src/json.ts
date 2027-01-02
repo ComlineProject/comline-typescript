@@ -235,9 +235,12 @@ export function canonicalNumber(raw: string): string {
   let digits = (int! + frac).replace(/^0+/, "");
   let e = Number(exp) - frac.length;
   if (digits === "") return "0e0";
-  const trailing = digits.length - digits.replace(/0+$/, "").length;
-  digits = digits.slice(0, digits.length - trailing);
-  e += trailing;
+  // Counted from the end: `/0+$/` takes quadratic time on a long run of zeros
+  // that isn't at the end, and the number is the peer's.
+  let end = digits.length;
+  while (digits[end - 1] === "0") end--;
+  e += digits.length - end;
+  digits = digits.slice(0, end);
   return `${sign}${digits}e${e}`;
 }
 

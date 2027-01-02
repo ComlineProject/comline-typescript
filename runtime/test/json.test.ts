@@ -43,6 +43,15 @@ test("numbers compare as exact decimals", () => {
   assert.ok(!jsonEqual(parseJson('{"a":1}'), parseJson('{"a":1,"b":null}')));
 });
 
+test("a long run of zeros inside a number is read in linear time", () => {
+  const zeros = "0".repeat(1_000_000);
+  const start = performance.now();
+  assert.equal(canonicalNumber(`1${zeros}1`), `1${zeros}1e0`);
+  assert.equal(canonicalNumber(`1${zeros}`), "1e1000000");
+  // Quadratic, this takes minutes.
+  assert.ok(performance.now() - start < 5_000);
+});
+
 test("jsonInteger reads integers exactly, and only integers", () => {
   assert.equal(jsonInteger(parseJson("18446744073709551615")), 18446744073709551615n);
   assert.equal(jsonInteger(parseJson("-9223372036854775808")), -9223372036854775808n);
