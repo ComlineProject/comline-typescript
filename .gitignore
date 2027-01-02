@@ -13,3 +13,6 @@ std-extra/dist/
 
 # runtime/bench (dev tool): the built region addon and a copied wasm build
 runtime/bench/.core*/
+
+# Python's caches
+__pycache__/
