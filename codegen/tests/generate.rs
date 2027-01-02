@@ -1737,10 +1737,10 @@ fn handshake_none_passes_no_handshake_and_documents_what_is_given_up() {
         parameters: vec![
             FrozenUnit::Property { name: "handshake".into(), value: ConfigValue::Str("none".into()) },
             FrozenUnit::Property {
-                name: "unverified".into(),
+                name: "waives".into(),
                 value: ConfigValue::Str("the 2009 gateway".into()),
             },
-            FrozenUnit::Unverified(vec![Guarantee::SchemaAgreement, Guarantee::WireAgreement]),
+            FrozenUnit::GivenUp(vec![Guarantee::SchemaAgreement, Guarantee::WireAgreement]),
         ],
         name: "Gate".into(),
         functions: vec![function("ping", vec![], Some(TypeRef::Primitive(PrimitiveType::U32)), vec![])],
@@ -1755,10 +1755,10 @@ fn handshake_none_passes_no_handshake_and_documents_what_is_given_up() {
             parameters: vec![
                 FrozenUnit::Property { name: "handshake".into(), value: ConfigValue::Str("none".into()) },
                 FrozenUnit::Property {
-                    name: "unverified".into(),
+                    name: "waives".into(),
                     value: ConfigValue::Str("the 2009 gateway".into()),
                 },
-                FrozenUnit::Unverified(vec![Guarantee::SchemaAgreement, Guarantee::WireAgreement]),
+                FrozenUnit::GivenUp(vec![Guarantee::SchemaAgreement, Guarantee::WireAgreement]),
             ],
             name: "Gate".into(),
             functions: vec![function("ping", vec![], Some(TypeRef::Primitive(PrimitiveType::U32)), vec![])],
@@ -1773,19 +1773,19 @@ fn handshake_none_passes_no_handshake_and_documents_what_is_given_up() {
     assert!(out.contains("    NoHandshake,\n"), "{out}");
     assert!(out.contains("await Client.connect(transport, codec, IR_HASH, envelope, new NoHandshake())"));
     assert!(out.contains(".serve(transport, IR_HASH, new NoHandshake())"));
-    let doc = "/**\n * **Unverified:** gives up schema agreement and wire agreement.\n \
+    let doc = "/**\n * **Waives:** schema agreement and wire agreement.\n \
                * Reason given: the 2009 gateway\n */\n";
     assert!(out.contains(&format!("{doc}export class GateDispatcher")), "{out}");
     assert!(out.contains(&format!("{doc}export class GateClient")), "{out}");
 }
 
-/// A lockstep `Gate` protocol with these `@unverified` parameters.
-fn unverified_gate(marker: ConfigValue, set: Vec<comline_core::schema::ir::frozen::unit::Guarantee>) -> String {
+/// A lockstep `Gate` protocol with these `@waives` parameters.
+fn waiving_gate(marker: ConfigValue, set: Vec<comline_core::schema::ir::frozen::unit::Guarantee>) -> String {
     one(vec![FrozenUnit::Protocol(unit_items::Protocol {
         docstring: String::new(),
         parameters: vec![
-            FrozenUnit::Property { name: "unverified".into(), value: marker },
-            FrozenUnit::Unverified(set),
+            FrozenUnit::Property { name: "waives".into(), value: marker },
+            FrozenUnit::GivenUp(set),
             FrozenUnit::Property { name: "envelope".into(), value: ConfigValue::Str("comline.call@1".into()) },
         ],
         name: "Gate".into(),
@@ -1797,34 +1797,34 @@ fn unverified_gate(marker: ConfigValue, set: Vec<comline_core::schema::ir::froze
 /// core#253: the cause was recomputed from the official wire entries, so a
 /// protocol given up only for its size read as `(handshake ...)`.
 #[test]
-fn unverified_docs_render_the_frozen_reasons_not_a_handshake() {
+fn waiver_docs_render_the_frozen_reasons_not_a_handshake() {
     use comline_core::schema::ir::frozen::unit::Guarantee;
     let reason = "the uploader streams whatever it's given";
 
-    let out = unverified_gate(ConfigValue::Str(reason.into()), vec![Guarantee::BoundedSize]);
-    let doc = format!("/**\n * **Unverified:** gives up bounded size.\n * Reason given: {reason}\n */\n");
+    let out = waiving_gate(ConfigValue::Str(reason.into()), vec![Guarantee::BoundedSize]);
+    let doc = format!("/**\n * **Waives:** bounded size.\n * Reason given: {reason}\n */\n");
     assert!(out.contains(&format!("{doc}export class GateClient")), "{out}");
     assert!(!out.contains("(handshake"), "{out}");
 
-    let out = unverified_gate(ConfigValue::Str("lines has no vectors".into()), vec![Guarantee::WireConformance]);
-    assert!(out.contains(" * **Unverified:** gives up wire conformance.\n * Reason given: lines has no vectors\n"), "{out}");
+    let out = waiving_gate(ConfigValue::Str("lines has no vectors".into()), vec![Guarantee::WireConformance]);
+    assert!(out.contains(" * **Waives:** wire conformance.\n * Reason given: lines has no vectors\n"), "{out}");
     assert!(!out.contains("(handshake"), "{out}");
 
     // Nothing recorded beside a bounded size: what the build shows for it.
-    let out = unverified_gate(ConfigValue::Dict(vec![]), vec![Guarantee::BoundedSize]);
+    let out = waiving_gate(ConfigValue::Dict(vec![]), vec![Guarantee::BoundedSize]);
     assert!(out.contains(" * Reason given: a string, list or nesting it reaches has no maximum\n"), "{out}");
 }
 
-/// A keyed `@unverified` says each guarantee's own reason.
+/// A keyed `@waives` says each guarantee's own reason.
 #[test]
-fn a_keyed_unverified_renders_each_guarantees_reason() {
+fn a_keyed_waives_renders_each_guarantees_reason() {
     use comline_core::schema::ir::frozen::unit::Guarantee;
     let keyed = ConfigValue::Dict(vec![
         ("schema_agreement".into(), ConfigValue::Str("the gateway predates Comline".into())),
         ("bounded_size".into(), ConfigValue::Str("the uploader streams".into())),
     ]);
-    let out = unverified_gate(keyed, vec![Guarantee::SchemaAgreement, Guarantee::BoundedSize]);
-    let doc = "/**\n * **Unverified:** gives up schema agreement and bounded size.\n \
+    let out = waiving_gate(keyed, vec![Guarantee::SchemaAgreement, Guarantee::BoundedSize]);
+    let doc = "/**\n * **Waives:** schema agreement and bounded size.\n \
                * Reason given for schema agreement: the gateway predates Comline\n \
                * Reason given for bounded size: the uploader streams\n */\n";
     assert!(out.contains(&format!("{doc}export class GateClient")), "{out}");
@@ -1840,7 +1840,7 @@ fn a_protocol_with_the_default_handshake_imports_no_no_handshake() {
         span: (0, 0),
     })]);
     assert!(!out.contains("NoHandshake"));
-    assert!(!out.contains("Unverified"));
+    assert!(!out.contains("Waives"));
 }
 
 /// Two protocols on one connection: `Chat`, which the accepting side

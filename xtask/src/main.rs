@@ -17,8 +17,7 @@ use std::path::PathBuf;
 
 use comline_codegen::{GenerateRequest, Mode, PackageMeta, TargetLanguage};
 use comline_codegen_typescript::generate_typescript;
-use comline_core::package::build::PackageSources;
-use comline_core::package::stdlib;
+use comline_core::package::embedded::{self, STD};
 use comline_core::schema::ir::frozen::unit::FrozenUnit;
 
 /// The version `@comline/std` publishes as. Must match the range the
@@ -29,17 +28,10 @@ const STD_PACKAGE_VERSION: &str = "0.1.0";
 fn main() -> eyre::Result<()> {
     let check = std::env::args().any(|a| a == "--check");
 
-    // std's own real manifest (`congregation std`) - compiling it standalone
-    // means every schema's own namespace comes out prefixed with that
-    // congregation name (`["std", "http"]`), same as any package's own
-    // schemas would be under its own name. Strip that leading segment:
-    // `@comline/std` is its own package root, so a consumer imports from
-    // `@comline/std/http`, not `@comline/std/std/http`.
-    let mut sources = PackageSources::new().config(stdlib::manifest());
-    for (namespace, source) in stdlib::schemas() {
-        sources = sources.schema(namespace, source);
-    }
-    let context = sources.compile()?;
+    // std compiled as its own package, so a schema has the name it has there
+    // (`http`, not `std/http`). `@comline/std` is its own package root, so a
+    // consumer imports from `@comline/std/http`.
+    let context = embedded::compile(&STD)?;
 
     let schemas: Vec<(String, Vec<FrozenUnit>)> = context
         .schema_contexts
@@ -47,11 +39,7 @@ fn main() -> eyre::Result<()> {
         .filter_map(|sc| {
             let sc = sc.borrow();
             let units = sc.frozen_schema.borrow().clone()?;
-            let rest = match sc.namespace.split_first() {
-                Some((first, rest)) if first == "std" => rest,
-                _ => &sc.namespace[..],
-            };
-            Some((rest.join("/"), units))
+            Some((sc.namespace.join("/"), units))
         })
         .collect();
 

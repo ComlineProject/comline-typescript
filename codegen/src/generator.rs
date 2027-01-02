@@ -50,7 +50,7 @@ use comline_core::schema::idl::annotations::MethodNames;
 use comline_core::wire::WireKind;
 use comline_core::schema::ir::frozen::unit::{FrozenUnit, Guarantee};
 use comline_core::schema::ir::frozen::unit_items;
-use comline_core::schema::ir::unverified;
+use comline_core::schema::ir::waiver;
 
 use eyre::Result;
 
@@ -1994,22 +1994,22 @@ struct FnInfo {
     throws: Vec<(u16, String)>,
 }
 
-/// A doc comment naming what an `@unverified` protocol gives up, and why,
+/// A doc comment naming what a `@waives` protocol gives up, and why,
 /// for its dispatcher and client. Empty for one that gives nothing up.
 ///
 /// The reasons are the ones the protocol was frozen with
-/// ([`unverified::frozen_reasons`]); nothing is recomputed from the
+/// ([`waiver::frozen_reasons`]); nothing is recomputed from the
 /// wire, which a request doesn't carry.
-fn unverified_doc(parameters: &[FrozenUnit]) -> String {
-    let set = unverified::frozen_set(parameters);
+fn waiver_doc(parameters: &[FrozenUnit]) -> String {
+    let set = waiver::frozen_set(parameters);
     if set.is_empty() {
         return String::new();
     }
-    let mut doc = format!("/**\n * **Unverified:** gives up {}.\n", unverified::describe(set));
+    let mut doc = format!("/**\n * **Waives:** {}.\n", waiver::describe(set));
     // One reason for everything given up reads once; a keyed one, per
     // guarantee that says something different.
     let mut groups: Vec<(Vec<Guarantee>, String)> = vec![];
-    for (guarantee, reason) in unverified::frozen_reasons(parameters) {
+    for (guarantee, reason) in waiver::frozen_reasons(parameters) {
         let Some(reason) = reason else { continue };
         match groups.iter_mut().find(|(_, r)| *r == reason) {
             Some((guarantees, _)) => guarantees.push(guarantee),
@@ -2019,7 +2019,7 @@ fn unverified_doc(parameters: &[FrozenUnit]) -> String {
     let several = groups.len() > 1 || groups.iter().any(|(guarantees, _)| guarantees.len() < set.len());
     for (guarantees, reason) in groups {
         if several {
-            doc.push_str(&format!(" * Reason given for {}: {reason}\n", unverified::describe(&guarantees)));
+            doc.push_str(&format!(" * Reason given for {}: {reason}\n", waiver::describe(&guarantees)));
         } else {
             doc.push_str(&format!(" * Reason given: {reason}\n"));
         }
@@ -2028,12 +2028,12 @@ fn unverified_doc(parameters: &[FrozenUnit]) -> String {
     doc
 }
 
-/// The doc comment of a dispatcher: the `@unverified` one, if it has one,
+/// The doc comment of a dispatcher: the `@waives` one, if it has one,
 /// and `@internal` where the package's `Services` builds it, so that a user
 /// never needs to.
-fn dispatcher_doc(unverified: &str, internal: bool) -> String {
-    match (unverified.strip_suffix(" */\n"), internal) {
-        (_, false) => unverified.to_string(),
+fn dispatcher_doc(waives: &str, internal: bool) -> String {
+    match (waives.strip_suffix(" */\n"), internal) {
+        (_, false) => waives.to_string(),
         (Some(open), true) => format!("{open} *\n * @internal\n */\n"),
         (None, true) => "/** @internal */\n".to_string(),
     }
@@ -2179,7 +2179,7 @@ fn protocol(
         "/** @internal */\nexport const {calls_const} = [{call_names}] as const;\n\n"
     ));
 
-    let doc = unverified_doc(parameters);
+    let doc = waiver_doc(parameters);
     let (handshake_arg, handshake_note) = if envelope.no_handshake {
         (format!(", new {no_handshake_t}()"), "        // No handshake: `@handshake = \"none\"`.\n")
     } else if let Some((_, class)) = &envelope.handshake {
