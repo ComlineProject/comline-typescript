@@ -2,7 +2,7 @@
   "benches": {
     "generate/corpus/bounds": {
       "instructions": {
-        "value": 663137
+        "value": 663169
       }
     },
     "generate/corpus/chars": {
@@ -12,37 +12,37 @@
     },
     "generate/corpus/connection_sets": {
       "instructions": {
-        "value": 4007733
+        "value": 4007748
       }
     },
     "generate/corpus/connection_sets_own_wire": {
       "instructions": {
-        "value": 3974412
+        "value": 3974405
       }
     },
     "generate/corpus/connections": {
       "instructions": {
-        "value": 1063636
+        "value": 1063478
       }
     },
     "generate/corpus/connections_async": {
       "instructions": {
-        "value": 1064148
+        "value": 1063993
       }
     },
     "generate/corpus/connections_default": {
       "instructions": {
-        "value": 1437761
+        "value": 1437788
       }
     },
     "generate/corpus/connections_jsonrpc": {
       "instructions": {
-        "value": 1137402
+        "value": 1137435
       }
     },
     "generate/corpus/connections_subset": {
       "instructions": {
-        "value": 2206333
+        "value": 2206327
       }
     },
     "generate/corpus/constant": {
@@ -57,17 +57,17 @@
     },
     "generate/corpus/dependency_and_own_protocols": {
       "instructions": {
-        "value": 1435062
+        "value": 1435070
       }
     },
     "generate/corpus/dependency_imports": {
       "instructions": {
-        "value": 786745
+        "value": 786749
       }
     },
     "generate/corpus/dependency_protocol": {
       "instructions": {
-        "value": 859150
+        "value": 859171
       }
     },
     "generate/corpus/enum_basic": {
@@ -77,17 +77,17 @@
     },
     "generate/corpus/envelope_call3": {
       "instructions": {
-        "value": 884010
+        "value": 883988
       }
     },
     "generate/corpus/envelope_jsonrpc": {
       "instructions": {
-        "value": 730782
+        "value": 730761
       }
     },
     "generate/corpus/error_shapes": {
       "instructions": {
-        "value": 1106114
+        "value": 1106239
       }
     },
     "generate/corpus/external_std": {
@@ -97,7 +97,7 @@
     },
     "generate/corpus/format_json": {
       "instructions": {
-        "value": 989687
+        "value": 989638
       }
     },
     "generate/corpus/handshake_2": {
@@ -107,22 +107,22 @@
     },
     "generate/corpus/handshake_none": {
       "instructions": {
-        "value": 844393
+        "value": 844383
       }
     },
     "generate/corpus/import_alias": {
       "instructions": {
-        "value": 580812
+        "value": 580815
       }
     },
     "generate/corpus/import_glob": {
       "instructions": {
-        "value": 611260
+        "value": 611263
       }
     },
     "generate/corpus/large_fixed_arrays_nested": {
       "instructions": {
-        "value": 550540
+        "value": 550543
       }
     },
     "generate/corpus/lockstep": {
@@ -137,7 +137,7 @@
     },
     "generate/corpus/nested_protocol": {
       "instructions": {
-        "value": 1121466
+        "value": 1121454
       }
     },
     "generate/corpus/optional_and_arrays": {
@@ -157,7 +157,7 @@
     },
     "generate/corpus/shapes": {
       "instructions": {
-        "value": 603965
+        "value": 603944
       }
     },
     "generate/corpus/type_refs": {
@@ -167,12 +167,12 @@
     },
     "generate/corpus/unions": {
       "instructions": {
-        "value": 549948
+        "value": 549927
       }
     },
     "generate/corpus/validators": {
       "instructions": {
-        "value": 1458015
+        "value": 1458127
       }
     },
     "generate/corpus/validators_on_decode": {
@@ -181,8 +181,8 @@
       }
     }
   },
-  "commit": "6bb6a1de7d25391ac91e977ecd29fb80d36f23bf",
+  "commit": "51ace2d7b9a076583dae75b8470c42809a3838c2",
   "format": 2,
-  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/53265842685",
+  "run": "https://github.com/ComlineProject/comline-typescript/actions/runs/53268224595",
   "toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
 }
